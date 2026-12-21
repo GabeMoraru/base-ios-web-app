@@ -65,7 +65,7 @@ try {
               const keyboard =
                 getComputedStyle(document.documentElement).getPropertyValue('--keyboard-inset') || 'unset';
               out.push(
-                `${name} is off screen (${Math.round(r.top)}–${Math.round(r.bottom)}; sheet ${sheet ? `${Math.round(sheet.top)}–${Math.round(sheet.bottom)}` : 'none'}, keyboard inset ${keyboard}, visual viewport ${Math.round(visualViewport.height)} at ${Math.round(visualViewport.offsetTop)}, scrollY ${scrollY})`,
+                `${name} is off screen (${Math.round(r.top)}–${Math.round(r.bottom)}; sheet ${sheet ? `${Math.round(sheet.top)}–${Math.round(sheet.bottom)}` : 'none'}, keyboard inset ${keyboard}, visual viewport ${Math.round(visualViewport.height)} at ${Math.round(visualViewport.offsetTop)}, scrollY ${scrollY}) DIAG ${JSON.stringify([...document.querySelectorAll('[role=dialog] *, [role=dialog]')].map((n) => [n.className, getComputedStyle(n).transform]).filter(([, t]) => t !== 'none'))} ANIMS ${JSON.stringify(document.getAnimations().map((x) => [x.effect?.target?.className, x.playState, Math.round(x.currentTime), x.effect?.getComputedTiming().duration]))}`,
               );
             }
             if (Math.min(r.width, r.height) < 43.5)
