@@ -36,7 +36,8 @@
 
   let step = $state(0);
   let screen: HTMLElement;
-  // the touch dot: where it is and whether it shows (it rests unseen once the app is open)
+  // the touch dot: where it is and whether it shows. Unseen, it rests low in the middle (`resting`): before the first
+  // tap and once the app is open, so it always fades in there and glides to its target, never in from a corner
   let touch = $state({x: 0, y: 0, shown: false});
   let touchElement: HTMLElement;
   /** the scene whose tap is being pressed (its target lights up), -1 between presses */
@@ -65,7 +66,10 @@
   /** moves the dot to the scene's target once everything in the miniature has landed: measured mid-slide (a slow
       phone, a busy page), the dot would press where the target was, not where it ends up. The dot's own motion is
       not waited on: it is what moves next. */
+  const resting = () => ({x: screen.offsetWidth / 2, y: screen.offsetHeight * 0.6, shown: false});
   async function aim(scene: number) {
+    // a timer can fire after the guide closed: bind:this has already cleared `screen`
+    if (!screen) return;
     const sliding = screen
       .getAnimations({subtree: true})
       .filter(
@@ -74,11 +78,9 @@
           !touchElement.contains((animation.effect as KeyframeEffect | null)?.target ?? null),
       );
     await Promise.allSettled(sliding.map((animation) => animation.finished));
-    if (step !== scene || !screen.isConnected) return;
+    if (step !== scene || !screen?.isConnected) return;
     const target = screen.querySelector<HTMLElement>(`[data-target="${scene}"]`);
-    touch = target
-      ? {...centerWithin(target, screen), shown: true}
-      : {x: screen.offsetWidth / 2, y: screen.offsetHeight * 0.6, shown: false};
+    touch = target ? {...centerWithin(target, screen), shown: true} : resting();
   }
   /** presses the scene's target once the dot has arrived on it */
   async function press(scene: number) {
@@ -86,6 +88,7 @@
     await aimed;
     await nextFrame();
     await nextFrame();
+    if (!touchElement) return; // closed meanwhile
     await Promise.allSettled(touchElement.getAnimations().map((animation) => animation.finished));
     if (step === scene && touch.shown) pressedStep = scene;
   }
@@ -132,6 +135,7 @@
     playing = !playing;
   }
   onMount(() => {
+    touch = resting(); // before the first frame, so it starts there instead of travelling there
     schedule();
     return stop;
   });
