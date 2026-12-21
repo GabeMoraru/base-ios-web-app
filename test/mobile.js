@@ -74,6 +74,20 @@ try {
       );
       for (const problem of found) problems.push(`${phoneName} ${phone.width}×${phone.height} ${scene}: ${problem}`);
     }
+    if (phone.desktop) {
+      // a keyboard: Escape closes the top sheet first, and goes back once none is open
+      await page.evaluate(showScene, 'idea');
+      await page.evaluate(() => void T.openSettings());
+      await page.locator('[role=dialog]').waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('[role=dialog]').waitFor({state: 'detached'});
+      if ((await page.evaluate(() => T.navigator.current.screen)) !== 'idea')
+        problems.push('desktop: Escape with a sheet open went back instead of closing the sheet');
+      await page.keyboard.press('Escape');
+      await page
+        .waitForFunction(() => T.navigator.current.screen === 'home', null, {timeout: 3000})
+        .catch(() => problems.push('desktop: Escape does not go back'));
+    }
     problems.push(...page.errors.map((error) => `${phoneName}: page error ${error}`));
     await page.context().close();
   });
