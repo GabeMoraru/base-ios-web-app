@@ -118,7 +118,9 @@ export default async function open(page, {settleMs = 250, animationSpeed = ANIMA
   await page.waitForTimeout(settleMs);
 }
 
-/** Waits until no finite animation runs (entrances landed); endless loops don't count. Use it instead of fixed waits. */
+/** Waits until no finite animation runs (entrances landed); endless loops don't count. Use it instead of fixed waits.
+    Checked in animation frames: WebKit applies an animation's end only in a rendering update, so between frames (a
+    starved CI runner) a finished entrance can still hold its last sampled transform. */
 export const waitForStillness = (page, timeout = 15000) =>
   page.waitForFunction(
     () =>
@@ -126,7 +128,7 @@ export const waitForStillness = (page, timeout = 15000) =>
         .getAnimations()
         .some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity),
     null,
-    {timeout, polling: 50},
+    {timeout, polling: 'raf'},
   );
 
 /** Runs `run` on each item in turn. Pages that render 3D in software (CI has no GPU) starve each other when run side
