@@ -1,4 +1,4 @@
-<!-- Settings: the account (when the backend is on), Add to Home Screen (in Safari), and about. -->
+<!-- Settings: the account (when the backend is on), Add to Home Screen (its demo, again), and about. -->
 <script lang="ts">
   import appConfig from '../../../app.config.ts';
   import {account, signInWithGoogle, signOut, signOutAnyway} from '../../app/account.ts';
@@ -6,6 +6,8 @@
   import {pulse, rise} from '../../kit/transitions.ts';
   import Icon from '../parts/Icon.svelte';
   import {openHomeScreenGuide} from './index.ts';
+
+  const homeScreenGuideLabel = canAddToHomeScreen() ? 'Add to Home Screen' : 'Home Screen guide';
 </script>
 
 {#if account.available}
@@ -43,15 +45,14 @@
   {/if}
 {/if}
 
-{#if canAddToHomeScreen()}
-  <ul class="group">
-    <li>
-      <button class="groupRow" id="openHomeScreenGuide" onclick={openHomeScreenGuide}>
-        <Icon name="share" />Add to Home Screen<span class="detail"><Icon name="chevron" /></span>
-      </button>
-    </li>
-  </ul>
-{/if}
+<!-- always: in Safari it is the way to add the app; anywhere else (the Home Screen app, a desktop) the demo watched again -->
+<ul class="group">
+  <li>
+    <button class="groupRow" id="openHomeScreenGuide" onclick={openHomeScreenGuide}>
+      <Icon name="share" />{homeScreenGuideLabel}<span class="detail"><Icon name="chevron" /></span>
+    </button>
+  </li>
+</ul>
 
 <p class="groupLabel">About</p>
 <ul class="group">

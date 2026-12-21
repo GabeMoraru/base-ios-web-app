@@ -1,7 +1,8 @@
 // Run with Playwright. The Add to Home Screen guide (kit/ui/HomeScreenGuide.svelte): a first visit in iPhone Safari
 // opens it by itself, once ever (a reload doesn't); Settings opens it again. It fits the smallest iPhone without
 // scrolling, acts out every tap (the touch dot lands on what each scene taps), and pauses. Opened from the Home Screen,
-// or in a desktop browser, it never shows, and Settings doesn't offer it. A lazy sheet that fails to load says so.
+// or in a desktop browser, it never offers itself, but Settings still plays it again on request. A lazy sheet that
+// fails to load says so.
 import assert from 'node:assert/strict';
 import open, {IPHONES, launch, newPhonePage, oneAtATime} from './support/app.js';
 
@@ -33,7 +34,10 @@ try {
         assert.equal(await guide.count(), 0, `no guide (${where})`);
         await page.locator('#openSettings').tap();
         await page.locator('[data-sheet="Settings"]').waitFor();
-        assert.equal(await page.locator('#openHomeScreenGuide').count(), 0, `Settings offers no guide (${where})`);
+        const replay = page.locator('#openHomeScreenGuide');
+        assert.equal((await replay.innerText()).trim(), 'Home Screen guide', `Settings offers it again (${where})`);
+        await replay.tap();
+        await clip.waitFor({timeout: 10000}).catch(() => assert.fail(`Settings plays the guide again (${where})`));
         assert.deepEqual(page.errors, []);
         return;
       }
