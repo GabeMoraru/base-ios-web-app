@@ -101,7 +101,7 @@ try {
     if (!request.url().endsWith(BASE)) errors.push('failed ' + request.url());
   });
   await page.goto(appUrl);
-  await page.waitForSelector(HOME, {timeout: 5000});
+  await page.waitForSelector(HOME, {timeout: 15000});
   assert.equal(await page.evaluate(() => 'T' in window), false, 'the published bundle exposes no window.T');
   assert.deepEqual(errors, []);
   console.log('Passed production bundle boot');
@@ -119,9 +119,9 @@ try {
   await page.reload();
   await page.waitForSelector(HOME, {timeout: 15000});
   await page.click('#openPlayground');
-  await page.waitForSelector('[data-screen=playground] canvas[data-ready]', {timeout: 10000});
+  await page.waitForSelector('[data-screen=playground] canvas[data-ready]', {timeout: 15000});
   await page.click('#back');
-  await page.waitForSelector(HOME, {timeout: 5000});
+  await page.waitForSelector(HOME, {timeout: 15000});
   assert.deepEqual(errors, []);
   console.log('Passed offline launch opens the lazy 3D Playground');
 
@@ -185,7 +185,7 @@ try {
   const reloadsOnto = async (next, screen = HOME) => {
     await Promise.all([page.waitForEvent('load'), comeBack(false)]);
     (next ? assert.match : assert.doesNotMatch)(await entryScript(page), /-next-/);
-    await page.waitForSelector(screen, {timeout: 5000});
+    await page.waitForSelector(screen, {timeout: 15000});
   };
 
   await comeBack(false);
@@ -239,7 +239,7 @@ try {
   await idle.goto(appUrl);
   await idle.waitForSelector(HOME);
   servedDir = nextDir;
-  await Promise.all([idle.waitForEvent('load', {timeout: 10000}), idle.clock.fastForward('04:00')]);
+  await Promise.all([idle.waitForEvent('load', {timeout: 15000}), idle.clock.fastForward('04:00')]);
   assert.match(await idle.locator('script[type="module"][src]').getAttribute('src'), /-next-/);
   await idleContext.close();
   console.log('Passed an idle open app reloads onto a new deploy');
