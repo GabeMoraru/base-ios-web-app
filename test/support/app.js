@@ -1,4 +1,5 @@
-// Opens the app in Chromium as an iPhone would show it, once its modules expose window.T (src/main.ts).
+// Opens the app in Chromium as an iPhone would show it, once its modules expose window.T (src/main.ts). TEST_BROWSER=webkit
+// runs a file in Playwright's WebKit instead (Safari's engine, not iOS itself): CI runs groups.js's WEBKIT files so.
 // Tests run against one build of the app (`vite build --mode test`: the production bundle plus window.T), served
 // statically. `npm test` builds it once for every file (test/support/setup.js passes APP_TEST_URL); a file run on its
 // own builds its own.
@@ -6,7 +7,7 @@ import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {chromium} from 'playwright';
+import {chromium, webkit} from 'playwright';
 import {build, preview} from 'vite';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -19,6 +20,8 @@ export const IPHONES = {
   pro: {width: 402, height: 874, safeTop: 62, safeBottom: 34},
   proMax: {width: 440, height: 956, safeTop: 62, safeBottom: 34},
 };
+/** a desktop browser window: the app shows as a centered phone-width column (kit/styles/kit.css --app-column-width) */
+export const DESKTOP = {width: 1280, height: 800, safeTop: 0, safeBottom: 0, desktop: true};
 /** the phone a test uses when the size is not the point */
 export const PHONE = IPHONES.pro;
 
@@ -50,8 +53,14 @@ export const appUrl = async () => {
   return (await ownServer).url;
 };
 
-/** Chromium with WebGL in software (CI runners have no GPU), so 3D scenes run in every test. */
-export const launch = () => chromium.launch({args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']});
+const TEST_BROWSER = process.env.TEST_BROWSER ?? 'chromium';
+if (!['chromium', 'webkit'].includes(TEST_BROWSER))
+  throw new Error(`TEST_BROWSER=${TEST_BROWSER}: expected chromium or webkit`);
+/** Chromium with WebGL in software (CI runners have no GPU), so 3D scenes run in every test; or WebKit (TEST_BROWSER) */
+export const launch = () =>
+  TEST_BROWSER === 'webkit'
+    ? webkit.launch()
+    : chromium.launch({args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']});
 
 /** A page sized like `phone` (IPHONES), with touch and the given reduced-motion preference. */
 export async function newPhonePage(browser, {phone = PHONE, reducedMotion = 'no-preference', userAgent} = {}) {
@@ -85,8 +94,10 @@ export async function newPhonePage(browser, {phone = PHONE, reducedMotion = 'no-
 const ANIMATION_SPEED = 10;
 // the rate holds only while its devtools session stays attached: one per page, kept
 const sessions = new WeakMap();
-/** Sets how many times faster than real time the page's animations play, from now on and after reloads. */
+/** Sets how many times faster than real time the page's animations play, from now on and after reloads. Chromium only
+    (a devtools protocol call): WebKit plays them in real time, so a WebKit run is slower, never different. */
 export async function setAnimationSpeed(page, playbackRate) {
+  if (TEST_BROWSER === 'webkit') return;
   if (!sessions.has(page)) sessions.set(page, page.context().newCDPSession(page));
   await (await sessions.get(page)).send('Animation.setPlaybackRate', {playbackRate});
 }

@@ -41,6 +41,9 @@
   let touchElement: HTMLElement;
   /** the scene whose tap is being pressed (its target lights up), -1 between presses */
   let pressedStep = $state(-1);
+  /** the current scene's aim, done once the dot has been sent on its way (a slow page can finish it late) */
+  let aimed: Promise<void> = Promise.resolve();
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
   /** the center of `element` in `root`'s own (unscaled) coordinates */
   function centerWithin(element: HTMLElement, root: HTMLElement) {
@@ -52,6 +55,10 @@
 
   // the clock: the current scene's events are timers; pausing keeps how far into the scene it was
   let playing = $state(true);
+  /** the current scene's events (by index) that have run */
+  // bookkeeping, never rendered
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  const firedEvents = new Set<number>();
   let sceneElapsedMs = 0,
     resumedAt = 0,
     timers: ReturnType<typeof setTimeout>[] = [];
@@ -75,6 +82,10 @@
   }
   /** presses the scene's target once the dot has arrived on it */
   async function press(scene: number) {
+    // after the aim, however late it ran, and once its move has started (a frame later), when the dot has landed
+    await aimed;
+    await nextFrame();
+    await nextFrame();
     await Promise.allSettled(touchElement.getAnimations().map((animation) => animation.finished));
     if (step === scene && touch.shown) pressedStep = scene;
   }
@@ -82,14 +93,24 @@
     resumedAt = performance.now();
     const scene = step;
     const events: [number, () => void][] = [
-      [paced(SETTLE_MS), () => void aim(scene)],
+      [paced(SETTLE_MS), () => (aimed = aim(scene))],
       ...(scene < TAPS ? [[paced(PRESS_AT_MS), () => void press(scene)] as [number, () => void]] : []),
       [paced(SCENES[scene].ms), () => show((scene + 1) % SCENES.length)],
     ];
-    // a pause past the scene's end still moves on at once; only the earlier events are skipped
+    // after a pause, every event that hasn't run yet runs, the overdue ones at once: going by the clock alone, a pause
+    // just after an event's time but before its timer ran (a busy page) would skip it for good
     timers = events
-      .filter(([at], index) => index === events.length - 1 || at > sceneElapsedMs)
-      .map(([at, run]) => setTimeout(run, Math.max(0, at - sceneElapsedMs)));
+      .map((event, index) => [event, index] as const)
+      .filter(([, index]) => !firedEvents.has(index))
+      .map(([[at, run], index]) =>
+        setTimeout(
+          () => {
+            firedEvents.add(index);
+            run();
+          },
+          Math.max(0, at - sceneElapsedMs),
+        ),
+      );
   }
   function stop() {
     timers.forEach(clearTimeout);
@@ -97,6 +118,7 @@
   }
   function show(scene: number) {
     stop();
+    firedEvents.clear();
     pressedStep = -1;
     step = scene;
     sceneElapsedMs = 0;

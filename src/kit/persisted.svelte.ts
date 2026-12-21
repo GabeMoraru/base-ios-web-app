@@ -2,7 +2,7 @@
    to the signed-in account when the backend is on (kit/backend/cloud.svelte.ts reads `persistedDocuments`).
    Saved as {updatedAt, value}: between the device and the account the newer copy wins, whole (last writer wins).
    `normalize` turns whatever was saved (an older shape, another device's, garbage) into a valid value: it never
-   throws. Change a saved shape with a new `version` and the change-saved-data skill. */
+   throws. Change a saved shape with a new `version` whose `normalize` reads the old key (CLAUDE-KIT.md "Saves"). */
 import {flushSync} from 'svelte';
 import {loadSaved, save, storageKey} from './storage.ts';
 

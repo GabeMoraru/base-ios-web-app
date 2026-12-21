@@ -12,8 +12,13 @@ Vite, three.js for 3D, Firebase for optional sign-in and sync. Node 24. Name thi
 Every app runs from Safari's Add to Home Screen icon (standalone, offline-capable) on an iPhone. Design, test and fix for
 that first: the SE (375×667), the base model (393×852), the Pro (402×874) and the Pro Max (440×956) (`IPHONES` in
 `test/support/app.js`). Keep taps and motion at 60 fps on a phone GPU and battery: small first bundle, heavy code lazy
-(three.js loads with the first 3D scene, Firebase with sign-in). Desktop works but is out of scope. No hover styles: an
-iPhone has none; use `:active`.
+(three.js loads with the first 3D scene, Firebase with sign-in). Press states use `:active`; `:hover` only inside
+`@media (hover: hover)`, which an iPhone never matches (a tap would leave it stuck).
+
+Desktop second: a window wider and taller than any iPhone (`DESKTOP` in `test/support/app.js`) shows the app as a
+centered column `--app-column-width` wide, the phone layout unchanged inside; fixed parts keep to it with
+`--app-inline-inset` (`kit.css`). Escape closes the top sheet, else goes back; a mouse gets hover. `mobile.js` checks
+the column like a phone.
 
 ## The screen's edges
 
@@ -132,7 +137,9 @@ documented here, in CLAUDE.md or README, fix the doc in the same change.
 - A PR by the repository owner, from this repo and not a draft, merges itself once CI passes (`auto-merge.yml`: merges
   exactly the commit CI tested, deletes the branch, then runs `deploy.yml`). Keep a PR a draft to hold it. A conflict
   fails the merge: rebase on `main` and push again.
-- CI (`ci.yml`): `check` builds and uploads the site; `test` runs the jobs of `test/support/groups.js` side by side.
+- CI (`ci.yml`): `check` builds and uploads the site; `test` runs the jobs of `test/support/groups.js` side by side;
+  `webkit` runs its `WEBKIT` files (layout, the guide) again in Playwright's WebKit (`npm run test:webkit`,
+  `TEST_BROWSER=webkit`): Safari's engine, though not iOS itself, so a real iPhone still has the last word.
   `deploy.yml` publishes CI's build when `main`'s tree is the one CI built, else builds `main`, to GitHub Pages under
   `/<repository>/` (every URL relative). It also keeps `node_modules` and Chromium caches warm on `main`.
 - Sign-in and sync: off until `firebase.apiKey` is set; the owner's steps are in BACKEND.md.

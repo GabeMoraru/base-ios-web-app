@@ -31,7 +31,15 @@ const verbose = !!process.env.TAPS_VERBOSE;
 export function pageTools() {
   let recording = false,
     log = [],
-    lastMutation = performance.now();
+    lastMutation = performance.now(),
+    framesSinceMutation = 0;
+  // frames, not only time: a slow frame (software 3D on a loaded runner) can hold back the entrance of what was just
+  // added, and the page would look quiet for a while before its new rows even start to appear
+  const countFrames = () => {
+    framesSinceMutation++;
+    requestAnimationFrame(countFrames);
+  };
+  requestAnimationFrame(countFrames);
   // the parent too: an element animating out leaves it, and what it leaves behind closes up
   const note = (kind, target, detail) =>
     recording && target && log.push({kind, target, parent: target.parentElement, detail});
@@ -84,7 +92,10 @@ export function pageTools() {
     true,
   );
   addEventListener('DOMContentLoaded', () =>
-    new MutationObserver(() => (lastMutation = performance.now())).observe(document, {
+    new MutationObserver(() => {
+      lastMutation = performance.now();
+      framesSinceMutation = 0;
+    }).observe(document, {
       subtree: true,
       childList: true,
       attributes: true,
@@ -122,6 +133,7 @@ export function pageTools() {
   const isCanvas = (el) => el.tagName === 'CANVAS';
   const quietFor = (ms) =>
     performance.now() - lastMutation > ms &&
+    framesSinceMutation >= 3 &&
     !document
       .getAnimations()
       .some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity);

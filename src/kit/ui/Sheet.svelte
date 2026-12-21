@@ -110,8 +110,8 @@
   }
   .sheet {
     position: fixed;
-    left: var(--safe-left);
-    right: var(--safe-right);
+    left: max(var(--safe-left), var(--app-inline-inset));
+    right: max(var(--safe-right), var(--app-inline-inset));
     bottom: var(--keyboard-inset, 0px);
     z-index: calc(101 + var(--depth) * 2);
     /* each sheet over another leaves a little more of the one beneath showing */

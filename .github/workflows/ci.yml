@@ -52,3 +52,14 @@ jobs:
           node --test --test-global-setup=test/support/setup.js --test-concurrency=3 $files
         env:
           CRAWL_PAGES: 3
+  # the layout and the guide again in Playwright's WebKit, Safari's engine (groups.js WEBKIT): it catches what Chromium
+  # renders differently; real-time animations (no devtools speed-up), so these files run one at a time
+  webkit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/node
+      - uses: ./.github/actions/playwright
+        with:
+          browser: webkit
+      - run: npm run test:webkit

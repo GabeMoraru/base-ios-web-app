@@ -6,7 +6,11 @@
    - --status-bar-clearance: iOS 26 draws a soft blur under a Home Screen app's status bar that reaches a little below
      safe-area-inset-top and no page can turn off; nothing readable or tappable goes there
    - --top-clear: where the first readable or tappable content may start (test/mobile.js checks every control)
-   - --bottom-clear: above the home indicator */
+   - --bottom-clear: above the home indicator
+
+   Desktop (and iPad): a window wider and taller than any iPhone, landscape included, shows the app as a centered
+   column --app-column-width wide, the phone layout unchanged inside it; fixed parts (sheets) keep to the column with
+   --app-inline-inset. Hover styles live only in @media (hover: hover), which an iPhone never matches. */
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -19,6 +23,9 @@
   --screen: 100svh;
   /* the smallest box a finger hits reliably (Apple HIG: 44 pt); test/mobile.js fails smaller controls */
   --tap-min: 44px;
+  --app-column-width: 480px;
+  /* from the window's side to the column's (0 on a phone) */
+  --app-inline-inset: 0px;
 }
 
 /* iOS 26+ Home Screen app (viewport-fit=cover, black-translucent): after a launch or reload WebKit can make the layout
@@ -59,6 +66,17 @@ body {
   user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+}
+/* desktop (and iPad): the app as a centered column (see the top of this file) */
+@media (min-width: 720px) and (min-height: 560px) {
+  :root {
+    --app-inline-inset: calc(50vw - var(--app-column-width) / 2);
+  }
+  body {
+    max-width: var(--app-column-width);
+    margin-inline: auto;
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
 }
 /* text the user may want to copy opts back in */
 .selectable,
@@ -203,6 +221,11 @@ html[data-navigation='fade']::view-transition-new(root) {
 .barButton:active {
   transform: scale(0.92);
   background: var(--color-surface-pressed);
+}
+@media (hover: hover) {
+  .barButton:hover {
+    background: var(--color-surface-pressed);
+  }
 }
 .barButton svg {
   width: 20px;

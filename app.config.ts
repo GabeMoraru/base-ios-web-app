@@ -28,8 +28,8 @@ const config: AppConfig = {
   shortName: 'Base',
   description: 'A starting point for iPhone Home Screen apps.',
   slug: 'base-ios-web-app',
-  backgroundColor: '#0d0f14',
-  accentColor: '#7c9cff',
+  backgroundColor: '#000000',
+  accentColor: '#0a84ff',
   firebase: {apiKey: '', authDomain: '', projectId: '', appId: ''},
 };
 
