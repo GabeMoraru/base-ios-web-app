@@ -1,9 +1,9 @@
 // Run with Node (no browser). The app's icon and Home Screen shell are present and current: brand/icon.svg is a square
-// SVG; every icon PNG and every iPhone launch screen exists at its exact pixel size, rendered from the current icon and
+// SVG (unless brand/icon.html draws the art); every icon PNG and every iPhone launch screen exists at its exact pixel size, rendered from the current icon and
 // app.config.ts (public/icons/source-hash.txt; else run `npm run assets`); app.config.ts is valid and its colors match
 // src/styles/theme.css; index.html keeps the tags a Home Screen app needs.
 import assert from 'node:assert/strict';
-import {readdirSync, readFileSync} from 'node:fs';
+import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import appConfig from '../app.config.ts';
@@ -11,6 +11,7 @@ import {IPHONE_SCREENS, splashFileNameOf} from '../scripts/app-shell.js';
 import {
   assetSourceHash,
   ICON_OUTPUTS,
+  ICON_PAGE_PATH,
   ICON_SOURCE_PATH,
   ICONS_DIRECTORY,
   SOURCE_HASH_PATH,
@@ -21,15 +22,17 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const problems = [];
 const check = (condition, problem) => condition || problems.push(problem);
 
-// ---- the icon's source
-const iconSvg = readFileSync(ICON_SOURCE_PATH, 'utf8');
-const svgTag = iconSvg.match(/<svg\b[^>]*>/)?.[0] ?? '';
-const viewBox = svgTag
-  .match(/viewBox="([^"]+)"/)?.[1]
-  .split(/[\s,]+/)
-  .map(Number);
-check(svgTag, 'brand/icon.svg is not an SVG');
-check(viewBox?.length === 4 && viewBox[2] === viewBox[3], 'brand/icon.svg must be square (viewBox width = height)');
+// ---- the icon's source (brand/icon.html, when there is one, is a square page by construction)
+if (!existsSync(ICON_PAGE_PATH)) {
+  const iconSvg = readFileSync(ICON_SOURCE_PATH, 'utf8');
+  const svgTag = iconSvg.match(/<svg\b[^>]*>/)?.[0] ?? '';
+  const viewBox = svgTag
+    .match(/viewBox="([^"]+)"/)?.[1]
+    .split(/[\s,]+/)
+    .map(Number);
+  check(svgTag, 'brand/icon.svg is not an SVG');
+  check(viewBox?.length === 4 && viewBox[2] === viewBox[3], 'brand/icon.svg must be square (viewBox width = height)');
+}
 
 // ---- PNG icons: exact size (IHDR), 8-bit truecolor (iOS fills transparency with black: draw a background)
 const pngInfo = (path) => {
@@ -94,7 +97,7 @@ try {
 } catch {}
 check(
   savedHash === (await assetSourceHash()),
-  'icons and launch screens are stale (brand/icon.svg, app.config.ts or scripts/assets.js changed): run `npm run assets`',
+  'icons and launch screens are stale (brand/, app.config.ts or scripts/assets.js changed): run `npm run assets`',
 );
 
 // ---- app.config.ts

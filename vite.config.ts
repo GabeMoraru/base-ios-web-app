@@ -2,10 +2,10 @@ import {svelte} from '@sveltejs/vite-plugin-svelte';
 import {fileURLToPath} from 'node:url';
 import {defineConfig} from 'vite';
 import appConfig from './app.config.ts';
-import {appShellPlugin} from './scripts/app-shell.js';
+import {appShellPlugin, preloadFontsPlugin} from './scripts/app-shell.js';
 
 export default defineConfig({
-  plugins: [svelte(), appShellPlugin(appConfig)],
+  plugins: [svelte(), appShellPlugin(appConfig), preloadFontsPlugin()],
   // Firestore's regex engine (re2js, ~46 kB gzipped) serves only pipeline queries, which the kit never runs
   resolve: {
     alias: [{find: /^re2js$/, replacement: fileURLToPath(new URL('./src/kit/backend/re2js-stub.ts', import.meta.url))}],

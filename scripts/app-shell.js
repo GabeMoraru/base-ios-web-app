@@ -4,6 +4,7 @@
 // - manifest.webmanifest
 // - the service worker's cache name (public/sw.js reads `self.CACHE_NAME` from sw-config.js)
 // IPHONE_SCREENS is shared with scripts/assets.js, which renders the launch screens these tags name.
+// preloadFontsPlugin: the built page preloads the app's own font files (nothing for an app on system fonts).
 
 /** Every iPhone screen iOS 26 runs on, in points (portrait). Test sizes for layout live in test/mobile.js. */
 export const IPHONE_SCREENS = [
@@ -44,6 +45,26 @@ export function manifestOf(appConfig) {
       {src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any'},
       {src: 'icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable'},
     ],
+  };
+}
+
+/** Vite plugin, builds only: index.html preloads every font file the build emits, so the first paint already has the
+    app's faces instead of a fallback that swaps a moment later (the stylesheet alone finds them only once parsed). */
+export function preloadFontsPlugin() {
+  return {
+    name: 'preload-fonts',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (_html, {bundle}) =>
+        Object.keys(bundle ?? {})
+          .filter((fileName) => fileName.endsWith('.woff2'))
+          .map((fileName) => ({
+            tag: 'link',
+            attrs: {rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: '', href: `./${fileName}`},
+            injectTo: 'head',
+          })),
+    },
   };
 }
 

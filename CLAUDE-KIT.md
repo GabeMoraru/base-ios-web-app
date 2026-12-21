@@ -79,6 +79,14 @@ the column like a phone.
 - Icon and launch screens: `brand/icon.svg` is the art (full bleed, square; iOS rounds it). `npm run assets` renders
   `public/icons/` and a launch screen per iPhone into `public/splash/`; `test/assets.js` fails when they are stale or
   missing, or when the config breaks a rule (short name over 12 characters, a light background under white status text).
+  Art beyond an SVG (CSS, filters, the app's fonts): an optional brand/icon.html replaces `icon.svg` (a full-bleed
+  square page) and an optional brand/splash.html the default launch screen (laid out in `vw`/`vh`, rendered at every
+  iPhone's size). They open from their file, so `../node_modules/@fontsource/…woff2` and
+  `../public/icons/icon-512.png` work; a font that fails to load fails the run (`scripts/assets.js`).
+- Fonts: system fonts by default. A custom one: `npm i @fontsource/<family>`, then one `@font-face` per weight in the
+  app's CSS with only the latin woff2, e.g. `src: url('@fontsource/x/files/x-latin-400-normal.woff2') format('woff2')`
+  and `font-display: swap` (every supported Safari reads woff2: the package's own CSS would only add files). The build
+  preloads every woff2 (`preloadFontsPlugin`) and the service worker precaches it.
 
 ## Motion
 
