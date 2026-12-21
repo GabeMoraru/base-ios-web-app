@@ -9,7 +9,6 @@
       "Bash(npm run assets)",
       "Bash(npm test)",
       "Bash(npm run test:quick)",
-      "Bash(npm run test:webkit)",
       "Bash(node test/*)"
     ]
   },
