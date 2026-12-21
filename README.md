@@ -23,7 +23,7 @@ npm run dev                      # dev server (?fresh forgets this app's saves);
 npm run check                    # ESLint, Prettier, svelte-check, production build, at once
 npm test                         # every test/*.js; one: node test/taps.js
 npm run test:quick               # all but the two tap crawlers
-npm run assets                   # icons and launch screens from brand/icon.svg and app.config.ts
+npm run assets                   # icons and launch screens from brand/ and app.config.ts
 npm run create-app -- --help     # turn a copy of the base into a new app
 npm run sync-base                # pull the base's latest kit, tests and CI into an app
 ```

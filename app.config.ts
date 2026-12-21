@@ -2,7 +2,7 @@
    (icons and launch screens), the Add to Home Screen guide, the service worker's cache name and the sync
    backend's storage keys (src/kit/backend/cloud.svelte.ts).
    Plain data, erasable TypeScript only: Node imports this file directly (scripts, tests, CI).
-   `npm run create-app` rewrites it for a new app; after changing colors, the name or brand/icon.svg run `npm run assets`. */
+   `npm run create-app` rewrites it for a new app; after changing colors, the name or brand/ run `npm run assets`. */
 
 export interface AppConfig {
   /** full name: the launch screen, the share sheet, the manifest */

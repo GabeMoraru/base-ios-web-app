@@ -342,7 +342,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   createApp(options);
   console.log(`
 ${options.name} is set up. Next:
-  1. Draw the icon: brand/icon.svg, then \`npm run assets\` (icons and launch screens; commit them).
+  1. Draw the icon: brand/icon.svg (or brand/icon.html, brand/splash.html: CLAUDE-KIT.md), then \`npm run assets\`
+     (icons and launch screens; commit them).
   2. Fill in PRODUCT.md (the brief) and DESIGN.md (the look); tune src/styles/theme.css.
   3. \`npm run dev\` and open http://<this-mac>.local:5173 on your iPhone (same Wi-Fi).
   4. \`npm run check && npm test\`, then commit.
