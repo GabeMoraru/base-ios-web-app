@@ -32,7 +32,8 @@ export function persisted<Value>(name: string, version: number, normalize: (save
       const snapshot = $state.snapshot(state.value);
       if (firstRun) return void (firstRun = false);
       if (applyingRemoteCopy) return save(key, {updatedAt, value: snapshot});
-      updatedAt = Date.now();
+      // after the copy it replaces, even when that copy came stamped by a phone whose clock runs ahead
+      updatedAt = Math.max(Date.now(), updatedAt + 1);
       save(key, {updatedAt, value: snapshot});
       for (const listener of changeListeners) listener(key);
     });

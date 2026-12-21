@@ -1,9 +1,12 @@
 /* Offline launch and new deploys for the Home Screen app (production bundles only; started by src/main.ts).
    The caller decides when a reload is safe (main.ts: no sheet open, nothing mid-edit).
    - registerServiceWorker: public/sw.js, so the app launches offline; it also caches what this first load fetched.
-   - watchForNewBuild: iOS keeps a Home Screen app paused in the background for days. At launch and each time it comes
-     back, the page is fetched again and, when it names another build, the app reloads, but only when the caller's
-     canReloadNow() agrees (e.g. no sheet open) and nothing was tapped since; otherwise the next return tries again.
+   - watchForNewBuild: iOS keeps a Home Screen app paused in the background for days. At launch, each time it comes
+     back, and every IDLE_CHECK_MS while it sits open untouched for IDLE_BEFORE_RELOAD_MS, the page is fetched again and,
+     when it names another build, the app reloads, but only when the caller's canReloadNow() and every guard
+     (addReloadGuard: e.g. a sign-in mid-flight) agree and nothing was tapped meanwhile; otherwise the next chance
+     tries again. Nothing is lost: saves are written on every change (kit/persisted.svelte.ts, and the account's copy
+     catches up after the reload), and the user comes back to the same screen (onReloadForNewBuild, kit/navigation).
      The launch check catches a launch that showed the worker's saved page (a slow network: public/sw.js).
      A lazy chunk this build named that is gone from the server (vite:preloadError) reloads onto the new build at once,
      at most once per RELOAD_LOOP_GUARD_MS.
@@ -14,6 +17,43 @@ import appConfig from '../../app.config.ts';
 const RELOADED_AT_SESSION_KEY = appConfig.slug + '.reloadedForNewBuildAt';
 /** a second reload this soon after the last one would loop: the failure is not a deploy */
 const RELOAD_LOOP_GUARD_MS = 30_000;
+
+/** while open, how often an untouched app asks the server for a new build */
+const IDLE_CHECK_MS = 3 * 60_000;
+/** how long untouched before an open app may reload under the user's eyes */
+const IDLE_BEFORE_RELOAD_MS = 60_000;
+
+const reloadGuards = new Set<() => boolean>();
+/** A kit module or the app says when a reload would cost something (true: not now). Returns the removal. */
+export function addReloadGuard(reloadWouldLoseSomething: () => boolean) {
+  reloadGuards.add(reloadWouldLoseSomething);
+  return () => reloadGuards.delete(reloadWouldLoseSomething);
+}
+const beforeReloadCallbacks = new Set<() => void>();
+/** Runs `prepare` just before a reload onto a new build (save where the user is, to restore it after). */
+export function onReloadForNewBuild(prepare: () => void) {
+  beforeReloadCallbacks.add(prepare);
+}
+/** set across our own reload (sessionStorage outlives a reload, not an app kill): the next load restores the place */
+export const RELOADED_FOR_NEW_BUILD_KEY = appConfig.slug + '.reloadedForNewBuild';
+function reloadOntoNewBuild() {
+  isReloadingForNewBuild = true;
+  for (const prepare of beforeReloadCallbacks) prepare();
+  try {
+    sessionStorage.setItem(RELOADED_FOR_NEW_BUILD_KEY, '1');
+  } catch {}
+  location.reload();
+}
+/** true once, on the first load after a reload onto a new build (then cleared) */
+export function justReloadedForNewBuild(): boolean {
+  try {
+    const reloaded = sessionStorage.getItem(RELOADED_FOR_NEW_BUILD_KEY) === '1';
+    sessionStorage.removeItem(RELOADED_FOR_NEW_BUILD_KEY);
+    return reloaded;
+  } catch {
+    return false;
+  }
+}
 
 let isReloadingForNewBuild = false;
 /** true once a reload onto the new build has started: callers can stay quiet about a failed lazy import */
@@ -45,16 +85,25 @@ function reloadAfterMissingChunk() {
     // no storage, so no guard against a loop: leave the error to the import's caller
     return;
   }
-  isReloadingForNewBuild = true;
-  location.reload();
+  reloadOntoNewBuild();
 }
 
 /** Production bundles: reload onto a new deploy at launch or when the app comes back from the background and
     canReloadNow() says nothing would be lost, or at once when this page's lazy code is gone from the server. Call
     once, at launch. */
 export function watchForNewBuild(canReloadNow: () => boolean) {
-  let tappedSinceReturn = false;
-  addEventListener('pointerdown', () => (tappedSinceReturn = true), {capture: true, passive: true});
+  let tappedSinceReturn = false,
+    lastTouchedAt = Date.now();
+  addEventListener(
+    'pointerdown',
+    () => {
+      tappedSinceReturn = true;
+      lastTouchedAt = Date.now();
+    },
+    {capture: true, passive: true},
+  );
+  addEventListener('keydown', () => (lastTouchedAt = Date.now()), {capture: true, passive: true});
+  const nothingWouldBeLost = () => canReloadNow() && ![...reloadGuards].some((wouldLose) => wouldLose());
   addEventListener('vite:preloadError', () => {
     serverHasNewerBuild()
       .then((hasNewerBuild) => hasNewerBuild && reloadAfterMissingChunk())
@@ -66,15 +115,18 @@ export function watchForNewBuild(canReloadNow: () => boolean) {
     serverHasNewerBuild()
       .then((hasNewerBuild) => {
         // checked after the fetch: the player may have started something while it was in flight
-        if (!hasNewerBuild || tappedSinceReturn || !canReloadNow()) return;
+        if (!hasNewerBuild || tappedSinceReturn || !nothingWouldBeLost()) return;
         // the page now matches the server, so this can't loop
-        isReloadingForNewBuild = true;
-        location.reload();
+        reloadOntoNewBuild();
       })
       .catch((error: unknown) => console.warn('New build check failed', error));
   }
   document.addEventListener('visibilitychange', reloadIfServerHasNewerBuild);
   reloadIfServerHasNewerBuild();
+  // left open and untouched (a phone on the desk, a screen being read): a deploy still arrives
+  setInterval(() => {
+    if (Date.now() - lastTouchedAt >= IDLE_BEFORE_RELOAD_MS) reloadIfServerHasNewerBuild();
+  }, IDLE_CHECK_MS);
 }
 
 /** Production only: registers public/sw.js for offline launch, then hands it the URLs this first load fetched before

@@ -1,0 +1,106 @@
+// Run with Playwright. The Add to Home Screen guide (kit/ui/HomeScreenGuide.svelte): a first visit in iPhone Safari
+// opens it by itself, once ever (a reload doesn't); Settings opens it again. It fits the smallest iPhone without
+// scrolling, acts out every tap (the touch dot lands on what each scene taps), and pauses. Opened from the Home Screen,
+// or in a desktop browser, it never shows, and Settings doesn't offer it.
+import assert from 'node:assert/strict';
+import open, {IPHONES, launch, newPhonePage} from './support/app.js';
+
+const IPHONE_SAFARI =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
+// main.ts waits 1200 ms before offering the guide, then the sheet rises
+const OFFER_WAIT_MS = 2000;
+const GUIDE = '[data-sheet="Add to Home Screen"]';
+
+const browser = await launch();
+try {
+  await Promise.all(
+    [
+      {phone: IPHONES.se, userAgent: IPHONE_SAFARI},
+      {phone: IPHONES.pro, userAgent: IPHONE_SAFARI},
+      {phone: IPHONES.proMax, userAgent: IPHONE_SAFARI},
+      {phone: IPHONES.pro, userAgent: IPHONE_SAFARI, homeScreenApp: true},
+      {phone: IPHONES.pro},
+    ].map(async ({phone, userAgent, homeScreenApp}) => {
+      const where = `${phone.width}×${phone.height}${userAgent ? ' Safari' : ' desktop'}${homeScreenApp ? ' Home Screen app' : ''}`;
+      const page = await newPhonePage(browser, {phone, userAgent});
+      if (homeScreenApp) await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', {value: true}));
+      const guide = page.locator(GUIDE);
+      const clip = page.locator(`${GUIDE} [data-step]`);
+      await open(page, {settleMs: OFFER_WAIT_MS});
+
+      if (!userAgent || homeScreenApp) {
+        assert.equal(await guide.count(), 0, `no guide (${where})`);
+        await page.locator('#openSettings').tap();
+        await page.locator('[data-sheet="Settings"]').waitFor();
+        assert.equal(await page.locator('#openHomeScreenGuide').count(), 0, `Settings offers no guide (${where})`);
+        assert.deepEqual(page.errors, []);
+        return;
+      }
+
+      await clip.waitFor({timeout: 10000}).catch(() => assert.fail(`a first visit opens the guide (${where})`));
+      const overflow = await page.evaluate((selector) => {
+        const body = document.querySelector(selector + ' .body');
+        return body.scrollHeight - body.clientHeight;
+      }, GUIDE);
+      assert.equal(overflow, 0, `the guide fits without scrolling (${where})`);
+
+      // every scene plays: the dot rests on what each tap names, and hides once the app is open
+      const sceneCount = await page.evaluate(() => {
+        // real time: each scene holds long enough for its dot to land even on a loaded CI runner
+        T.pace.scale = 1;
+        return document.querySelectorAll('[data-sheet="Add to Home Screen"] .progress span').length;
+      });
+      assert.equal(sceneCount, 7, 'seven scenes: five taps in Safari, the icon, the app open');
+      await page.locator('#homeScreenGuidePlay').tap(); // pause, then play: the clock restarts at the new pace
+      await page.locator('#homeScreenGuidePlay').tap();
+      // from wherever the clip is now (it has been playing since it opened), once around
+      const firstStep = Number(await page.locator(GUIDE + ' [data-step]').getAttribute('data-step'));
+      for (let offset = 0; offset < sceneCount; offset++) {
+        const scene = (firstStep + offset) % sceneCount;
+        await page
+          .waitForFunction(
+            ({scene, selector}) => {
+              const screen = document.querySelector(selector + ' [data-step]'),
+                touch = screen.querySelector('.touch'),
+                target = screen.querySelector(`[data-target="${scene}"]`);
+              if (screen.dataset.step !== String(scene)) return false;
+              if (!target) return !touch.classList.contains('shown');
+              const a = target.getBoundingClientRect(),
+                b = touch.getBoundingClientRect();
+              const x = b.left + b.width / 2,
+                y = b.top + b.height / 2;
+              return x > a.left && x < a.right && y > a.top && y < a.bottom;
+            },
+            {scene, selector: GUIDE},
+            {timeout: 10000},
+          )
+          .catch(() => assert.fail(`the dot presses scene ${scene}'s tap, or hides once the app is open (${where})`));
+      }
+
+      // Pause holds the clip
+      await page.locator('#homeScreenGuidePlay').tap();
+      const held = await clip.getAttribute('data-step');
+      await page.waitForTimeout(1500);
+      assert.equal(await clip.getAttribute('data-step'), held, 'a paused clip holds its scene');
+      assert.equal((await page.locator('#homeScreenGuidePlay').innerText()).trim(), 'Play');
+
+      await page.locator('#homeScreenGuideDone').tap();
+      await guide.waitFor({state: 'detached', timeout: 3000}).catch(() => assert.fail('Got it closes the guide'));
+
+      // once ever: a reload doesn't bring it back
+      await page.reload();
+      await page.waitForFunction(() => window.T);
+      await page.waitForTimeout(OFFER_WAIT_MS);
+      assert.equal(await guide.count(), 0, `the guide offers itself once (${where})`);
+
+      // Settings opens it again
+      await page.locator('#openSettings').tap();
+      await page.locator('#openHomeScreenGuide').tap();
+      await clip.waitFor({timeout: 10000}).catch(() => assert.fail('Settings opens the guide'));
+      assert.deepEqual(page.errors, []);
+    }),
+  );
+  console.log('Passed Add to Home Screen guide: offered once in Safari, fits, acts out every tap, pauses');
+} finally {
+  await browser.close();
+}

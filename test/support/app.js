@@ -57,7 +57,8 @@ export const launch = () => chromium.launch({args: ['--enable-unsafe-swiftshader
 export async function newPhonePage(browser, {phone = PHONE, reducedMotion = 'no-preference', userAgent} = {}) {
   const context = await browser.newContext({
     viewport: {width: phone.width, height: phone.height},
-    deviceScaleFactor: 2,
+    // 1×: CSS layout is the same at any pixel ratio, and software WebGL (no GPU on CI) costs a quarter as much
+    deviceScaleFactor: 1,
     hasTouch: true,
     isMobile: false,
     reducedMotion,
@@ -105,3 +106,14 @@ export default async function open(page, {settleMs = 250, animationSpeed = ANIMA
   await page.waitForFunction(() => window.T);
   await page.waitForTimeout(settleMs);
 }
+
+/** Waits until no finite animation runs (entrances landed); endless loops don't count. Use it instead of fixed waits. */
+export const waitForStillness = (page, timeout = 15000) =>
+  page.waitForFunction(
+    () =>
+      !document
+        .getAnimations()
+        .some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity),
+    null,
+    {timeout, polling: 50},
+  );

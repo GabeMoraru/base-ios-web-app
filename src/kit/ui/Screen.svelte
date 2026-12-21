@@ -6,6 +6,7 @@
      (--bottom-clear); content scrolls under a frosted top bar and fades out at the foot. test/mobile.js checks. -->
 <script lang="ts">
   import type {Snippet} from 'svelte';
+  import {draggable} from '../gesture.ts';
   import TopBar from './TopBar.svelte';
 
   let {
@@ -14,6 +15,7 @@
     largeTitle = false,
     onback,
     immersive = false,
+    titleTransitionName,
     actions,
     children,
   }: {
@@ -23,6 +25,9 @@
     largeTitle?: boolean;
     onback?: () => void;
     immersive?: boolean;
+    /** a view-transition-name for the large title: the element that opened this screen, given the same name, morphs
+        into it on push and back on pop (e.g. a list row's title) */
+    titleTransitionName?: string;
     actions?: Snippet;
     children: Snippet;
   } = $props();
@@ -49,28 +54,15 @@
 
   // a swipe that starts at the left edge and travels right goes back (Home Screen apps have no browser back gesture)
   const EDGE_PX = 24,
-    SWIPE_PX = 70;
-  function edgeSwipeBack(screen: HTMLElement) {
-    let swipeStart: {x: number; y: number} | null = null;
-    const down = (event: PointerEvent) =>
-      (swipeStart = onback && event.clientX <= EDGE_PX ? {x: event.clientX, y: event.clientY} : null);
-    const up = (event: PointerEvent) => {
-      if (!swipeStart || !onback) return;
-      const dx = event.clientX - swipeStart.x,
-        dy = Math.abs(event.clientY - swipeStart.y);
-      swipeStart = null;
-      if (dx > SWIPE_PX && dx > dy * 1.5) onback();
-    };
-    const cancel = () => (swipeStart = null);
-    screen.addEventListener('pointerdown', down);
-    screen.addEventListener('pointerup', up);
-    screen.addEventListener('pointercancel', cancel);
-    return () => {
-      screen.removeEventListener('pointerdown', down);
-      screen.removeEventListener('pointerup', up);
-      screen.removeEventListener('pointercancel', cancel);
-    };
-  }
+    SWIPE_PX = 70,
+    FLING_PX_PER_MS = 0.5;
+  const edgeSwipeBack = draggable({
+    axis: 'x',
+    startsAt: (event) => !!onback && event.clientX <= EDGE_PX,
+    onEnd({deltaX, velocityX}) {
+      if (deltaX > SWIPE_PX || (deltaX > 20 && velocityX > FLING_PX_PER_MS)) onback?.();
+    },
+  });
 </script>
 
 <section
@@ -86,7 +78,7 @@
   {:else}
     <TopBar {title} {titleShown} {onback} {actions} />
     <div class="scroller" {@attach followScroll}>
-      {#if largeTitle}<h1 class="largeTitle">{title}</h1>{/if}
+      {#if largeTitle}<h1 class="largeTitle" style:view-transition-name={titleTransitionName}>{title}</h1>{/if}
       {@render children()}
     </div>
     <div class="homeIndicatorFade" aria-hidden="true"></div>

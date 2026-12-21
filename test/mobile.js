@@ -1,0 +1,81 @@
+// Run with Playwright. The app fits every common iPhone (test/support/app.js IPHONES: SE, base, Pro, Pro Max) in every
+// scene (test/support/scenes.js): the screen is exactly one screen tall and never scrolls sideways; the root stays free
+// to grow (the Home Screen's fix for WebKit bug 301108, kit/styles/kit.css); every control is on screen, unclipped and
+// at least 44 px to tap; and nothing tappable that stays put sits under the status bar's blur (--top-clear) or the home
+// indicator (--bottom-clear). Content that scrolls may pass under both edges: that is what the frost and fade are for.
+import assert from 'node:assert/strict';
+import open, {IPHONES, launch, newPhonePage, waitForStillness} from './support/app.js';
+import {SCENES, showScene} from './support/scenes.js';
+
+const STATUS_BAR_CLEARANCE_PX = 20;
+const HOME_INDICATOR_MIN_CLEARANCE_PX = 12;
+
+const browser = await launch();
+try {
+  const problems = [];
+  await Promise.all(
+    Object.entries(IPHONES).map(async ([phoneName, phone]) => {
+      const page = await newPhonePage(browser, {phone});
+      await open(page);
+      for (const scene of SCENES) {
+        await page.evaluate(showScene, scene);
+        // until every entrance has landed (a software-rendered 3D scene can make frames slow)
+        await waitForStillness(page);
+        await page.waitForTimeout(150);
+        const found = await page.evaluate(
+          ({phone, statusBarClearance, homeIndicatorClearance}) => {
+            const out = [];
+            const width = innerWidth,
+              height = innerHeight;
+            const topClear = phone.safeTop + statusBarClearance,
+              bottomClear = Math.max(phone.safeBottom, homeIndicatorClearance);
+            if (document.documentElement.scrollWidth > width) out.push('the page scrolls sideways');
+            if (document.documentElement.scrollHeight > height + 1) out.push('the page itself scrolls');
+            for (const root of [document.documentElement, document.body])
+              if (getComputedStyle(root).overflowY !== 'visible')
+                out.push(root.tagName + ' clips: the Home Screen keeps a dead strip (WebKit bug 301108)');
+            const screen = document.querySelector('[data-screen]')?.getBoundingClientRect();
+            if (!screen || Math.abs(screen.height - height) > 1) out.push('the screen is not one screen tall');
+            const sheetOpen = document.querySelector('[role=dialog]');
+            // inside something that scrolls: it may pass under the edges
+            const scrolls = (el) => {
+              for (let node = el.parentElement; node; node = node.parentElement) {
+                const style = getComputedStyle(node);
+                if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) return true;
+              }
+              return false;
+            };
+            for (const el of document.querySelectorAll('button, [role=button], input, textarea, a[href]')) {
+              if (!el.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
+              if (sheetOpen && !sheetOpen.contains(el)) continue;
+              const r = el.getBoundingClientRect();
+              const name =
+                (el.id ? '#' + el.id : el.getAttribute('aria-label') || el.textContent.trim().slice(0, 24)) ||
+                el.tagName;
+              const scrolling = scrolls(el);
+              if (r.left < -0.5 || r.right > width + 0.5) out.push(`${name} is off screen sideways`);
+              if (!scrolling && (r.top < -0.5 || r.bottom > height + 0.5)) out.push(`${name} is off screen`);
+              if (Math.min(r.width, r.height) < 43.5)
+                out.push(`${name} is too small to tap (${Math.round(r.width)}×${Math.round(r.height)})`);
+              if (el.scrollWidth > el.clientWidth + 1 && el.tagName === 'BUTTON')
+                out.push(`${name}'s label is clipped`);
+              if (!scrolling && r.top < topClear - 0.5)
+                out.push(`${name} is under the status bar (top ${Math.round(r.top)})`);
+              if (!scrolling && r.bottom > height - bottomClear + 0.5)
+                out.push(`${name} is on the home indicator (bottom ${Math.round(r.bottom)} of ${height})`);
+            }
+            return out;
+          },
+          {phone, statusBarClearance: STATUS_BAR_CLEARANCE_PX, homeIndicatorClearance: HOME_INDICATOR_MIN_CLEARANCE_PX},
+        );
+        for (const problem of found) problems.push(`${phoneName} ${phone.width}×${phone.height} ${scene}: ${problem}`);
+      }
+      problems.push(...page.errors.map((error) => `${phoneName}: page error ${error}`));
+      await page.context().close();
+    }),
+  );
+  assert.deepEqual(problems, [], problems.length + ' layout problems');
+  console.log(`Passed mobile: ${SCENES.length} scenes fit ${Object.keys(IPHONES).join(', ')}`);
+} finally {
+  await browser.close();
+}

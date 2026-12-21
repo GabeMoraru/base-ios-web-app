@@ -7,6 +7,7 @@
   import Screen from '../../kit/ui/Screen.svelte';
   import {IDEA_NOTE_MAX_LENGTH} from '../../model/ideas.ts';
   import Icon from '../parts/Icon.svelte';
+  import {ideaTitleTransitionName} from '../parts/transitionNames.ts';
 
   let {ideaId}: {ideaId: string} = $props();
   const idea = $derived(ideaById(ideaId));
@@ -15,7 +16,13 @@
   );
 </script>
 
-<Screen id="idea" title={idea?.title ?? 'Idea'} largeTitle onback={() => navigator.pop()}>
+<Screen
+  id="idea"
+  title={idea?.title ?? 'Idea'}
+  largeTitle
+  titleTransitionName={ideaTitleTransitionName(ideaId)}
+  onback={() => navigator.pop()}
+>
   {#if idea}
     <p class="meta">Added {createdOn}</p>
     <textarea

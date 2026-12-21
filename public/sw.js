@@ -1,8 +1,8 @@
 /* Offline launch from the Home Screen, and no network round trip for files that never change (the same in every app).
-   Registered by src/app/update.ts `registerServiceWorker` in production builds. All paths are relative to this file:
+   Registered by src/kit/update.ts `registerServiceWorker` in production builds. All paths are relative to this file:
    GitHub Pages serves the app under /<slug>/, so only URLs inside this worker's scope are handled. Leaves alone:
    other sites, other apps on the same origin (another repo's GitHub Pages), and requests made with cache: 'no-store'
-   (src/app/update.ts asks the server which build is live).
+   (src/kit/update.ts asks the server which build is live).
    - pages: the network first, revalidated past the HTTP cache (GitHub Pages says max-age=600, which would otherwise
      relaunch the old build for 10 minutes); the last copy when offline, or when the network takes over
      NAVIGATION_TIMEOUT_MS (it still refreshes the copy)

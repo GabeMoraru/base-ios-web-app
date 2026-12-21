@@ -213,3 +213,10 @@ html[data-navigation='fade']::view-transition-new(root) {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* shared elements (a view-transition-name on both screens) morph between them; under reduced motion they only fade */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+  }
+}

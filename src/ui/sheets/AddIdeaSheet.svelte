@@ -2,6 +2,7 @@
 <script lang="ts">
   import type {SheetProps} from '../../kit/sheets.svelte.ts';
   import {addIdeaTitled} from '../../app/ideas.svelte.ts';
+  import {afterPaced} from '../../kit/pace.svelte.ts';
   import {IDEA_TITLE_MAX_LENGTH} from '../../model/ideas.ts';
 
   let {close}: SheetProps = $props();
@@ -15,10 +16,7 @@
     close();
   }
   // focus once the sheet has risen: focusing during its entrance makes iOS scroll the page to the field
-  const focusSoon = (field: HTMLInputElement) => {
-    const timer = setTimeout(() => field.focus({preventScroll: true}), 350);
-    return () => clearTimeout(timer);
-  };
+  const focusSoon = (field: HTMLInputElement) => afterPaced(350, () => field.focus({preventScroll: true}));
 </script>
 
 <form class="addIdea" onsubmit={add}>

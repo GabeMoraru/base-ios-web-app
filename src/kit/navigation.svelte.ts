@@ -2,6 +2,10 @@
    left edge pops (kit/ui/Screen.svelte). Each change is a View Transition (kit/motion.ts). The app declares its routes
    and makes one navigator (src/app/navigation.ts); screens never write the stack directly. */
 import {viewTransition} from './motion.ts';
+import {justReloadedForNewBuild, onReloadForNewBuild} from './update.ts';
+import appConfig from '../../app.config.ts';
+
+const STACK_ACROSS_RELOAD_KEY = appConfig.slug + '.navigationStack';
 
 /** a screen and what it shows, e.g. {screen: 'idea', ideaId: 'k3x'}: plain data, so it can be saved and restored */
 export interface Route {
@@ -10,6 +14,17 @@ export interface Route {
 
 export function createNavigator<AppRoute extends Route>(home: AppRoute) {
   const state = $state({stack: [home] as AppRoute[]});
+  // a reload onto a new build lands where the user was (routes are plain data); any other launch starts at home
+  onReloadForNewBuild(() => {
+    try {
+      sessionStorage.setItem(STACK_ACROSS_RELOAD_KEY, JSON.stringify(state.stack));
+    } catch {}
+  });
+  if (justReloadedForNewBuild())
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(STACK_ACROSS_RELOAD_KEY) ?? 'null') as AppRoute[] | null;
+      if (Array.isArray(saved) && saved.length && saved[0].screen === home.screen) state.stack = saved;
+    } catch {}
   return {
     /** the screen on top */
     get current(): AppRoute {

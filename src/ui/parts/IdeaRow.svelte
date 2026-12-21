@@ -4,6 +4,7 @@
   import {navigator} from '../../app/navigation.ts';
   import {pulse} from '../../kit/transitions.ts';
   import type {Idea} from '../../model/ideas.ts';
+  import {ideaTitleTransitionName} from './transitionNames.ts';
   import Icon from './Icon.svelte';
 
   let {idea}: {idea: Idea} = $props();
@@ -11,7 +12,7 @@
 
 <div class="ideaRow" data-idea={idea.id}>
   <button class="open" onclick={() => navigator.push({screen: 'idea', ideaId: idea.id})}>
-    <span class="title">{idea.title}</span>
+    <span class="title" style:view-transition-name={ideaTitleTransitionName(idea.id)}>{idea.title}</span>
     {#if idea.note}<span class="note">{idea.note}</span>{/if}
   </button>
   <button
@@ -50,6 +51,7 @@
     background: var(--color-surface-pressed);
   }
   .title {
+    justify-self: start;
     font: var(--font-headline);
     overflow: hidden;
     text-overflow: ellipsis;

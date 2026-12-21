@@ -3,7 +3,9 @@
      kit/sheets.svelte.ts; `close` plays the exit, then `onclosed` removes it. Sits above the keyboard. -->
 <script lang="ts">
   import type {Snippet} from 'svelte';
-  import {arrive, DURATION, EASE, reducedMotion, REDUCED_FADE_MS} from '../motion.ts';
+  import {draggable} from '../gesture.ts';
+  import {animate, arrive, DURATION, EASE, reducedMotion, REDUCED_FADE_MS} from '../motion.ts';
+  import {spring} from '../spring.ts';
   import {slideOnResize} from '../transitions.ts';
 
   let {
@@ -45,32 +47,33 @@
   }
   $effect(() => registerClose(close));
 
-  // flick the grabber down to close; a short drag springs back
-  let dragStart: {y: number; time: number} | null = null;
-  function grabberDown(event: PointerEvent) {
-    dragStart = {y: event.clientY, time: event.timeStamp};
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-  }
-  function grabberMove(event: PointerEvent) {
-    if (!dragStart) return;
-    const pulledDown = Math.max(0, event.clientY - dragStart.y);
-    panel.dataset.dragging = 'true';
-    panel.style.transform = `translateY(${pulledDown}px)`;
-    dim.style.opacity = String(1 - Math.min(1, pulledDown / panel.offsetHeight));
-  }
-  function grabberUp(event: PointerEvent) {
-    if (!dragStart) return;
-    const pulledDown = Math.max(0, event.clientY - dragStart.y),
-      speed = pulledDown / Math.max(1, event.timeStamp - dragStart.time);
-    dragStart = null;
+  // pull the grabber down to close (far, or flicked); a short pull springs back, carrying the release speed
+  const CLOSE_PULL_PX = 120,
+    CLOSE_FLICK_PX_PER_MS = 0.6;
+  const pullDown = draggable({
+    axis: 'y',
+    onMove({deltaY}) {
+      const pulledDown = Math.max(0, deltaY);
+      panel.dataset.dragging = 'true';
+      panel.style.transform = `translateY(${pulledDown}px)`;
+      dim.style.opacity = String(1 - Math.min(1, pulledDown / panel.offsetHeight));
+    },
+    onEnd({deltaY, velocityY}) {
+      const pulledDown = Math.max(0, deltaY);
+      delete panel.dataset.dragging;
+      if (pulledDown > CLOSE_PULL_PX || (pulledDown > 30 && velocityY > CLOSE_FLICK_PX_PER_MS)) return close();
+      springBack(pulledDown, velocityY);
+    },
+    onCancel: () => springBack(Math.max(0, parseFloat(panel.style.transform.slice(11)) || 0), 0),
+  });
+  function springBack(pulledDown: number, velocityY: number) {
     delete panel.dataset.dragging;
-    if (pulledDown > 120 || (pulledDown > 30 && speed > 0.6)) return close();
-    panel.animate([{transform: `translateY(${pulledDown}px)`}, {transform: 'none'}], {
-      duration: DURATION.base,
-      easing: EASE.spring,
-    });
     panel.style.transform = '';
     dim.style.opacity = '';
+    if (pulledDown < 1) return;
+    // progress per second toward rest: the finger's speed back up, over the distance left
+    const towardRest = (-velocityY * 1000) / pulledDown;
+    animate(panel, [{transform: `translateY(${pulledDown}px)`}, {transform: 'none'}], spring({velocity: towardRest}));
   }
 </script>
 
@@ -86,14 +89,7 @@
   aria-label={title}
   data-sheet={title}
 >
-  <div
-    class="grabber"
-    onpointerdown={grabberDown}
-    onpointermove={grabberMove}
-    onpointerup={grabberUp}
-    onpointercancel={() => (dragStart = null)}
-    aria-hidden="true"
-  >
+  <div class="grabber" {@attach pullDown} aria-hidden="true">
     <i></i>
   </div>
   <header class="head">

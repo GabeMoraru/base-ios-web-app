@@ -87,7 +87,11 @@ export function appShellPlugin(appConfig) {
     },
     generateBundle(_options, bundle) {
       this.emitFile({type: 'asset', fileName: 'manifest.webmanifest', source: generatedFiles['manifest.webmanifest']});
-      const precacheFiles = Object.keys(bundle).filter((fileName) => fileName.startsWith('assets/'));
+      // with the backend off (no Firebase config) its chunk is never loaded: no need to download it for offline use
+      const backendOff = !appConfig.firebase.apiKey;
+      const precacheFiles = Object.keys(bundle).filter(
+        (fileName) => fileName.startsWith('assets/') && !(backendOff && /^assets\/firebase-/.test(fileName)),
+      );
       this.emitFile({type: 'asset', fileName: 'sw-config.js', source: workerConfig(precacheFiles)});
     },
   };

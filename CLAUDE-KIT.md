@@ -1,0 +1,138 @@
+# The base: how every app made from it works
+
+Shared by every app made from base-ios-web-app; `npm run sync-base` refreshes it with `src/kit/` and the rest of the
+base (`BASE_OWNED_PATHS` in `scripts/sync-base.js`). App-specific notes go in CLAUDE.md, never here.
+
+Svelte 5 (runes; class arrays, `{@attach}`, `onclick`; no `class:`, `use:`, `on:`, `export let`) + strict TypeScript +
+Vite, three.js for 3D, Firebase for optional sign-in and sync. Node 24. Name things verbosely
+(“wait_until_obs_is_saved”, not “wait”); fail fast with explicit errors; extract a pattern on its second copy.
+
+## Audience: iPhone, from the Home Screen
+
+Every app runs from Safari's Add to Home Screen icon (standalone, offline-capable) on an iPhone. Design, test and fix for
+that first: the SE (375×667), the base model (393×852), the Pro (402×874) and the Pro Max (440×956) (`IPHONES` in
+`test/support/app.js`). Keep taps and motion at 60 fps on a phone GPU and battery: small first bundle, heavy code lazy
+(three.js loads with the first 3D scene, Firebase with sign-in). Desktop works but is out of scope. No hover styles: an
+iPhone has none; use `:active`.
+
+## The screen's edges
+
+- Top: the app draws under the status bar (`black-translucent`, white text: themes stay dark). iOS 26 also draws a soft
+  blur under a Home Screen app's status bar, a little below the inset, that no page can turn off. Nothing readable or
+  tappable goes above `--top-clear` (`--safe-top` + `--status-bar-clearance`). Screens scroll under a frosted `TopBar`;
+  an immersive screen gets a scrim instead (`Screen.svelte`).
+- Bottom: nothing tappable that stays put goes below `--bottom-clear` (the home indicator); scrolling content fades out
+  above it. Sheets and toasts also rise above the keyboard (`--keyboard-inset`, `keyboard.ts`).
+- Height: screen-tall boxes use `var(--screen)`, never `vh`/`svh`/`dvh`, and `html`/`body` never clip: on the Home
+  Screen WebKit can report a viewport short by the top inset and leave a dead strip at the foot (bug 301108; the fix is
+  in `kit.css`).
+- Tests: `mobile.js` fails a control under either edge, under 44 px, off screen or clipped, and a page that scrolls
+  sideways or clips its root. In Chromium the insets are stand-ins set by `newPhonePage`.
+
+## Layers
+
+- `src/model/`: the app's rules. Pure functions over plain data (no runes, DOM, UI or SDKs); Node imports it directly
+  (`test/model.js`), so erasable TypeScript only and `.ts` extensions in imports.
+- `src/app/`: state and the changes a tap makes (saves, toasts, haptics, navigation). Never imports `ui/`.
+- `src/ui/`: `screens/`, `sheets/` (opened only through `src/ui/sheets/index.ts`), `parts/`, `scenes/` (2D and 3D).
+  Components render and wire events; a rule written in a component gets copied and drifts.
+- `src/kit/`: the same in every app, app-agnostic (never imports `app/`, `ui/` or `model/`; `app.config.ts` aside).
+  Fix kit bugs in the base repo, then `npm run sync-base` in each app.
+- One door per SDK: three.js only in `src/kit/stage/` and `src/ui/scenes/`; Firebase only in `src/kit/backend/firebase.ts`
+  (screens reach sign-in through `src/app/account.ts`). `eslint.config.js` enforces the layers; `test/conventions.js`
+  the house rules ESLint can't see. Files stay under 400 lines (ESLint `max-lines`): split a part out.
+- Identity: `app.config.ts` (name, slug, colors, Firebase config) feeds the page head, manifest, launch screens, icons,
+  storage keys and the service worker's cache (`scripts/app-shell.js`). Look: `src/styles/theme.css` tokens only;
+  components never write a raw color or curve. Shared component looks: `src/styles/components.css`.
+
+## The kit
+
+- Screens: `createNavigator()` (`navigation.svelte.ts`) is a stack; `App.svelte` renders `navigator.current`.
+  `push`/`pop` are View Transitions (slide in, slide back; reduced motion: a 150 ms cross fade); a state change that
+  belongs to the move goes in their `alongside` callback so it lands in the new screen. `Screen.svelte`: a scrolling
+  screen with `largeTitle` that moves into the bar, `onback` (also a swipe from the left edge: Home Screen apps have no
+  browser back), or `immersive` for full-bleed 3D.
+- Sheets: `openSheet(title, Component, props)` (`sheets.svelte.ts`), or a loader `() => import(...)` for a heavy sheet.
+  A sheet component gets `close` (`SheetProps`). They stack; close by button, dim, Escape or a flick down.
+- Saves: `persisted(name, version, normalize)` (`persisted.svelte.ts`): a deep `$state` saved on every change under
+  `<slug>.<name>.v<version>`, synced to the account when signed in (newest copy wins). `normalize` never throws: it
+  turns any saved value (older shape, another device's, garbage) into a valid one. A new shape gets a new version and
+  reads the old key in its `normalize`; never rename a saved field. Never `localStorage` directly.
+- Time: anything the app waits on by itself uses `afterPaced`/`paced` (`pace.svelte.ts`) so tests can run it fast or
+  hold it still (`pace.scale`); no bare `setTimeout` in `app/` or `ui/`.
+- Feedback: `toast(message, {actionLabel, onAction})` (`toasts.svelte.ts`); `haptic()` (`haptics.ts`, iOS 18+ switch
+  trick, best effort) for toggles, deletes, snaps.
+- Offline and deploys: `public/sw.js` precaches the whole build (lazy chunks too) and launches offline. Users get the
+  latest deploy whenever it costs them nothing (`update.ts`): at launch, on every return to the app, and while it sits
+  open untouched; never with a sheet open, a field focused, right after a tap, or while a guard says no
+  (`addReloadGuard`: sync vetoes it mid sign-in). Nothing is lost: saves are written on every change and the
+  account's copy catches up after the reload, and the reload lands on the same screen (`onReloadForNewBuild`). State
+  that must survive one lives in `persisted()`, never only in memory.
+- Add to Home Screen: a first visit in iPhone Safari opens `HomeScreenGuide.svelte` once (a miniature iPhone acting out
+  each tap with the app's own icon and name); Settings reopens it. Give it a `preview` of the app's first screen.
+- Icon and launch screens: `brand/icon.svg` is the art (full bleed, square; iOS rounds it). `npm run assets` renders
+  `public/icons/` and a launch screen per iPhone into `public/splash/`; `test/assets.js` fails when they are stale or
+  missing, or when the config breaks a rule (short name over 12 characters, a light background under white status text).
+
+## Motion
+
+Every tap that changes the screen animates, and everything it changes is covered by motion: `taps.js` crawls every
+control of every scene in `test/support/scenes.js` and fails on a static change (add a scene for each new screen, sheet
+or state). Reduced motion: nothing moves, fades ≤150 ms (`motion.js`). Use `animate`/`arrive`/`glide`/`viewTransition`
+(`src/kit/motion.ts`) and `popIn`, `popOut`, `rise`, `fold`, `reorder`, `pulse`, `reveal`, `slideOnResize`
+(`src/kit/transitions.ts`). Svelte transitions are local: one inside a block created with its parent needs `|global`.
+Something that disappears gets an exit, or what it leaves behind jumps. Every button gets a press pulse
+(`installPressFeedback`); it never counts as the tap's animation.
+
+## 2D and 3D scenes
+
+A scene is one file in `src/ui/scenes/` whose default export is a `SceneFactory` (`src/kit/stage/scene.ts`): it builds
+on `context.canvas`, draws in `frame()` (return true to keep animating, false to sleep until `invalidate()`), follows
+`pointer()`, frees everything in `dispose()`. Show it with `<Stage scene={() => import('../scenes/x.ts')} label=… />`:
+the stage sizes the canvas (pixel ratio capped at 2), pauses while hidden or off screen, runs no loop under reduced
+motion, disposes with its screen, and shows `fallback` when WebGL is missing. 3D: `createThreeRenderer` (`three.ts`);
+`orb.ts` is the 3D example, `sparks.ts` the 2D one. Colors come from theme tokens (`cssColor`). Tests run WebGL in
+software (SwiftShader), so keep test scenes modest. `stage.js` checks the lifecycle.
+
+## Room to be extraordinary
+
+The kit keeps the floor high (motion, edges, offline, tests) so an app's effort can go into what makes it memorable.
+What it makes cheap, for when a moment earns it:
+
+- Physical motion: `spring()` (`spring.ts`) turns a damped spring, with a gesture's release velocity, into an easing for
+  `animate()`; `draggable()` (`gesture.ts`) follows a finger with axis lock and velocity (swipeable rows, card stacks,
+  sliders, anything thrown).
+- Continuity: View Transitions with shared elements: the same `view-transition-name` on both ends of a push morphs one
+  into the other (`titleTransitionName` on `Screen.svelte`; a hero canvas into a full-screen scene).
+- Rendering beyond CSS: the `Stage` runs canvas 2D, three.js (shaders, particles, post-processing) or anything that
+  draws on a canvas, paced and freed for you. CSS scroll-driven animations, `@property` and `@starting-style` work in
+  Safari 18+; give each a still fallback.
+
+None of it is required, and the starter's uses are examples, not a style. Each app finds its own idea of extraordinary
+with the owner (the impeccable plugin's commands, e.g. overdrive, read PRODUCT.md and DESIGN.md); one focused moment
+per screen beats several competing ones, and it must hold 60 fps on an iPhone with a fallback where support is partial.
+
+## Tests
+
+`test/*.js`, one suite per file, plain Node scripts run by `node --test`. `npm test` runs all; `npm run test:quick` all
+but the crawlers; `node test/x.js` one (`CRAWL_SHARD=1/2` for half a crawl). Playwright files open the test build
+(`vite build --mode test`, built once by `test/support/setup.js`) with `newPhonePage` and `open()` from
+`test/support/app.js` (animations 10× fast; `setAnimationSpeed(page, 1)` where motion is measured) and reach every
+module's exports through `window.T` (`T.navigator`, `T.pace`). Wait on what the page shows, not a fixed time. A new test
+file goes in a group in `test/support/groups.js` (one in none fails CI); keep the jobs' times even.
+`test/docs.js` fails when a doc names a file or identifier that no longer exists: changing a path, name or rule
+documented here, in CLAUDE.md or README, fix the doc in the same change.
+
+## Workflow
+
+- Gate: `npm run check` (lint, format, types, build at once) and `npm test`. CI runs both.
+- Work on a branch (agents: a git worktree under .claude/worktrees/, ignored by git, ESLint and Prettier; run
+  `npm ci` in a fresh one). Open a PR to `main`; never push to `main` directly. Edited files are Prettier-formatted by a
+  hook (`.claude/hooks/`); the gate commands run without asking (`.claude/settings.json`).
+- A PR by the repository owner, from this repo and not a draft, merges itself once CI passes (`auto-merge.yml`: merges
+  exactly the commit CI tested, deletes the branch, then runs `deploy.yml`). Keep a PR a draft to hold it. A conflict
+  fails the merge: rebase on `main` and push again.
+- CI (`ci.yml`): `check` builds and uploads the site; `test` runs the jobs of `test/support/groups.js` side by side.
+  `deploy.yml` publishes CI's build when `main`'s tree is the one CI built, else builds `main`, to GitHub Pages under
+  `/<repository>/` (every URL relative). It also keeps `node_modules` and Chromium caches warm on `main`.
+- Sign-in and sync: off until `firebase.apiKey` is set; the owner's steps are in BACKEND.md.

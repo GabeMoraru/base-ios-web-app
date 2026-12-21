@@ -1,10 +1,11 @@
 <!-- A canvas that runs a scene (kit/stage/scene.ts): 2D canvas or three.js. It sizes the canvas to its box at a capped
      pixel ratio, runs frames only while the scene asks for them, the page is visible and the stage is on screen, and
-     disposes the scene with the component. Reduced motion: no continuous loop (frames on invalidate only). A scene
+     disposes the scene with the component. It also holds still under an open sheet. Reduced motion: no continuous loop (frames on invalidate only). A scene
      that fails to start (no WebGL) shows `fallback`. Give the stage its size with CSS on a wrapper. -->
 <script lang="ts">
   import type {Snippet} from 'svelte';
   import {reducedMotion} from '../motion.ts';
+  import {sheets} from '../sheets.svelte.ts';
   import type {Scene, SceneContext, SceneModule, ScenePointer} from './scene.ts';
 
   let {
@@ -23,12 +24,20 @@
   } = $props();
 
   let failed = $state(false);
+  /** set by run(): asks for a frame after something that paused the stage ends */
+  let wake = () => {};
+  // a sheet over the screen dims it: the scene holds its last frame (like iOS) and costs nothing until it closes
+  const coveredBySheet = $derived(sheets.open.length > 0);
+  $effect(() => {
+    if (!coveredBySheet) wake();
+  });
 
   function run(canvas: HTMLCanvasElement) {
     let instance: Scene | null = null,
       disposed = false,
       frameRequest = 0,
       lastTime = 0,
+      framesDrawn = 0,
       onScreen = true,
       animating = false;
     const context: SceneContext = {
@@ -39,17 +48,23 @@
       reducedMotion: reducedMotion.matches,
       invalidate: () => requestFrame(),
     };
-    const canRun = () => !disposed && instance && onScreen && document.visibilityState === 'visible';
+    const canRun = () => !disposed && instance && onScreen && !coveredBySheet && document.visibilityState === 'visible';
     function requestFrame() {
       if (!frameRequest && canRun()) frameRequest = requestAnimationFrame(drawFrame);
     }
+    wake = () => {
+      lastTime = 0;
+      requestFrame();
+    };
     function drawFrame(time: number) {
       frameRequest = 0;
       if (!canRun()) return;
       const delta = lastTime ? Math.min(100, time - lastTime) : 16;
       lastTime = time;
       animating = !!instance!.frame(time, delta) && !context.reducedMotion;
-      canvas.dataset.frames = String(Number(canvas.dataset.frames ?? 0) + 1);
+      // a count tests read (test/stage.js); a property, not an attribute: a DOM change every frame would never let the
+      // page look settled
+      (canvas as HTMLCanvasElement & {framesDrawn?: number}).framesDrawn = framesDrawn += 1;
       if (animating) requestFrame();
       else lastTime = 0;
     }
