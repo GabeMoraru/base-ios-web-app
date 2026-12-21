@@ -6,6 +6,8 @@ export interface AuthUser {
 }
 export interface SyncedDocument {
   id: string;
+  /** hasPendingWrites: this device's own write, not yet accepted by the server (it may still refuse it) */
+  metadata: {hasPendingWrites: boolean};
   data(): unknown;
 }
 export interface DocumentsSnapshot {

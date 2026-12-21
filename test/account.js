@@ -1,7 +1,8 @@
 // Run with Playwright. Sign-in and sync (src/kit/backend/cloud.svelte.ts) against the in-memory stand-in
 // (test/support/firebase.js): with no backend Settings offers no sign-in; signed in, a change reaches the account and a
-// second device; between copies the newer wins; a refused write keeps the change on the device; sign-out with unsent changes asks
-// first, then forgets the device's copy.
+// second device; between copies the newer wins; a change made before the server answers waits, then goes; a refused write
+// keeps the change on the device; sign-out with unsent changes asks first, then forgets the device's copy; a failed
+// sign-out says so.
 import assert from 'node:assert/strict';
 import open, {launch, newPhonePage} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
@@ -14,7 +15,7 @@ const boardJson = (...titles) =>
     ideas: titles.map((title, index) => ({id: 'remote' + index, title, note: '', favorite: false, createdAt: 1})),
   });
 
-const browser = await launch();
+const browser = await launch({webgl: false});
 try {
   // ---- no backend: no sign-in offered
   const plain = await newPhonePage(browser);
@@ -67,6 +68,23 @@ try {
   assert.deepEqual(await ideaTitles(second), ['From the other phone'], 'an older copy never replaces a newer one');
   console.log('Passed the newer copy wins');
 
+  // ---- on a weak signal (snapshots from the cache only) a change waits on the device, then goes once the server answers
+  const slow = await newPhonePage(browser);
+  await slow.addInitScript(fakeFirebase, {uid, email: EMAIL, docs, serverAfterMs: 4000});
+  await open(slow);
+  await slow.evaluate(() => T.addIdeaTitled('Made offline'));
+  const sentEarly = await slow.evaluate(
+    (path) => window.firebaseStandIn.documents()[path].j.includes('Made offline'),
+    path,
+  );
+  assert.equal(sentEarly, false, 'nothing is sent before the server’s copy is known');
+  await slow.waitForFunction((path) => window.firebaseStandIn.documents()[path].j.includes('Made offline'), path, {
+    timeout: 8000,
+  });
+  assert.deepEqual(slow.errors, []);
+  await slow.context().close();
+  console.log('Passed a change made before the server answers is sent once it does');
+
   // ---- a refused write keeps the change on the device and says so
   await second.evaluate(() => (window.refuseWrites = true));
   await second.evaluate(() => T.addIdeaTitled('Kept here'));
@@ -101,6 +119,14 @@ try {
   assert.equal(await second.evaluate(() => sessionStorage.getItem('standInCacheCleared')), '1', 'cache cleared');
   assert.equal(await second.evaluate(() => T.account.signedIn), false);
   console.log('Passed sign-out forgets the device’s copy');
+
+  // ---- a sign-out that fails says so and stays signed in
+  await phone.evaluate(() => (window.signOutError = 'auth/network-request-failed'));
+  await phone.locator('#openSettings').click();
+  await phone.locator('#signOut').click();
+  await phone.waitForFunction(() => T.account.message !== '', null, {timeout: 5000});
+  assert.equal(await phone.evaluate(() => T.account.signedIn), true, 'a failed sign-out stays signed in');
+  console.log('Passed a failed sign-out says so');
 
   assert.deepEqual([...phone.errors, ...second.errors], []);
 } finally {

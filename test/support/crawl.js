@@ -108,11 +108,14 @@ export function pageTools() {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
   };
-  // a finger can reach it: what is drawn at its center is it
+  // a finger can reach it: what is drawn at its center, or a quarter of the way in (a card tucked under the next one
+  // in a fan), is it
   const onTop = (el) => {
     const r = el.getBoundingClientRect();
-    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return hit && (hit === el || el.contains(hit));
+    return [0.5, 0.25].some((fractionAcross) => {
+      const hit = document.elementFromPoint(r.left + r.width * fractionAcross, r.top + r.height / 2);
+      return hit && (hit === el || el.contains(hit));
+    });
   };
   const endless = (el) => el.getAnimations().some((a) => a.effect?.getComputedTiming().iterations === Infinity);
   const ownText = (el) =>
@@ -148,7 +151,9 @@ export function pageTools() {
       return false;
     },
     controls() {
-      const selector = 'button:not([disabled]), [role=button]:not([aria-disabled=true]), [role=radio], a[href]';
+      // an aria-disabled control still takes a tap (a native disabled button never does): whatever it changes, a
+      // refusal's shake or a hint, must animate like any other tap
+      const selector = 'button:not([disabled]), [role=button], [role=radio], a[href]';
       return [...document.querySelectorAll(selector)]
         .filter((el) => visible(el) && getComputedStyle(el).pointerEvents !== 'none' && onTop(el))
         .map((el, index) => {

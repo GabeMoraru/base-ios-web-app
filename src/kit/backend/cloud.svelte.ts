@@ -117,6 +117,8 @@ function connect(sync: SyncBackend, user: AuthUser) {
     collectionPath,
     (snapshot) => {
       for (const synced of snapshot.docs) {
+        // this device's own write echoed back before the server answered: not yet the account's copy
+        if (synced.metadata.hasPendingWrites) continue;
         const data = synced.data() as {updatedAt?: unknown; j?: unknown};
         if (typeof data.updatedAt !== 'number' || typeof data.j !== 'string') continue;
         accountUpdatedAt.set(synced.id, Math.max(data.updatedAt, accountUpdatedAt.get(synced.id) ?? 0));

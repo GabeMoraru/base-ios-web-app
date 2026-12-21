@@ -2,8 +2,8 @@
 // runner. The two tap crawlers (taps.js, motion.js) are the slowest, so each is split over CRAWL_SHARDS runners of its
 // own (each crawls its share with CRAWL_PAGES pages at once); the rest share runners. Keep the jobs' CI times even
 // (node --test prints each file's time) when adding a file or one gets slower.
-// node test/support/groups.js 2/6        prints CI job 2's files, checking CI runs 6 jobs
-// node test/support/groups.js shard 2/6  prints its CRAWL_SHARD (empty for a job that is not a crawler's)
+// node test/support/groups.js 2/7        prints CI job 2's files, checking CI runs 7 jobs
+// node test/support/groups.js shard 2/7  prints its CRAWL_SHARD (empty for a job that is not a crawler's)
 // node test/support/groups.js quick      prints every file but the crawlers (npm run test:quick)
 // A test file in no group, in two, or listed but gone fails every CI test job: a new file can't be skipped.
 import {readdirSync} from 'node:fs';
@@ -14,8 +14,9 @@ export const CRAWLERS = ['test/taps.js', 'test/motion.js'];
 export const GROUPS = [
   ['test/taps.js'],
   ['test/motion.js'],
-  ['test/mobile.js', 'test/stage.js', 'test/model.js', 'test/conventions.js', 'test/docs.js', 'test/assets.js'],
-  ['test/install.js', 'test/build.js', 'test/account.js', 'test/create-app.js'],
+  ['test/build.js', 'test/assets.js', 'test/model.js', 'test/conventions.js', 'test/docs.js'],
+  ['test/stage.js', 'test/create-app.js'],
+  ['test/mobile.js', 'test/install.js', 'test/account.js'],
 ];
 
 const testDir = fileURLToPath(new URL('..', import.meta.url));
