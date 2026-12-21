@@ -38,6 +38,8 @@ jobs:
     # tap crawler split over two runners (CRAWL_SHARD) crawling with CRAWL_PAGES pages at once (a runner has 4 vCPUs),
     # the rest in groups. The matrix lists every job groups.js makes (it fails on a mismatch).
     strategy:
+      # every job finishes: one run shows every failure, so a fix needs one push, not several
+      fail-fast: false
       matrix:
         job: [1, 2, 3, 4, 5, 6]
     steps:
