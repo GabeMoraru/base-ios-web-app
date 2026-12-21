@@ -47,7 +47,8 @@ const ICON_PAGE_SIZE_CSS_PIXELS = 512;
 export async function assetSourceHash() {
   const hash = createHash('sha256');
   const brandFiles = (await readdir(BRAND_DIRECTORY, {recursive: true, withFileTypes: true}))
-    .filter((entry) => entry.isFile())
+    // not .DS_Store and the like: git leaves them out, so CI's hash would differ
+    .filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
     .map((entry) => join(entry.parentPath, entry.name))
     .sort();
   for (const path of brandFiles) hash.update(path.slice(BRAND_DIRECTORY.length)).update(await readFile(path));
