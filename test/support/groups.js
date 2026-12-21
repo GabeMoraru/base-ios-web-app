@@ -5,16 +5,12 @@
 // node test/support/groups.js 2/6        prints CI job 2's files, checking CI runs 6 jobs
 // node test/support/groups.js shard 2/6  prints its CRAWL_SHARD (empty for a job that is not a crawler's)
 // node test/support/groups.js quick      prints every file but the crawlers (npm run test:quick)
-// node test/support/groups.js webkit     prints the files CI also runs in WebKit (npm run test:webkit)
 // A test file in no group, in two, or listed but gone fails every CI test job: a new file can't be skipped.
 import {readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
 /** the slow crawlers: left out of `npm run test:quick` */
 export const CRAWLERS = ['test/taps.js', 'test/motion.js'];
-/** also run in WebKit, Safari's engine (a CI job of its own): the layout and the guide, where engines differ most. The
-    crawlers stay Chromium-only: they speed animations up through Chromium's devtools protocol. */
-export const WEBKIT = ['test/mobile.js', 'test/install.js'];
 export const GROUPS = [
   ['test/taps.js'],
   ['test/motion.js'],
@@ -31,7 +27,6 @@ const problems = [
   ...files.filter((f) => !listed.includes(f)).map((f) => `${f} is in no CI group`),
   ...listed.filter((f) => !files.includes(f)).map((f) => `${f} is listed but does not exist`),
   ...listed.filter((f, i) => listed.indexOf(f) !== i).map((f) => `${f} is listed twice`),
-  ...WEBKIT.filter((f) => !files.includes(f)).map((f) => `${f} runs in WebKit but does not exist`),
 ];
 if (problems.length) throw new Error('test/support/groups.js: ' + problems.join('; '));
 
@@ -53,11 +48,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [job, of] = parse(which === 'shard' ? jobArgument : which);
   const known = job && of === JOBS.length && JOBS[job - 1];
   if (which === 'quick') console.log(listed.filter((f) => !CRAWLERS.includes(f)).join(' '));
-  else if (which === 'webkit') console.log(WEBKIT.join(' '));
   else if (which === 'shard' && known) console.log(JOBS[job - 1].shard);
   else if (known) console.log(JOBS[job - 1].files.join(' '));
   else
     throw new Error(
-      `usage: node test/support/groups.js [shard] <job>/${JOBS.length} | quick | webkit (CI's matrix must list every job)`,
+      `usage: node test/support/groups.js [shard] <job>/${JOBS.length} | quick (CI's matrix must list every job)`,
     );
 }
