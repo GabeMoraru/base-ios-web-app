@@ -35,11 +35,7 @@ try {
         await page.locator('#openSettings').tap();
         await page.locator('[data-sheet="Settings"]').waitFor();
         const replay = page.locator('#openHomeScreenGuide');
-        assert.equal(
-          (await replay.innerText()).trim(),
-          'How to add to Home Screen',
-          `Settings offers it again (${where})`,
-        );
+        assert.equal((await replay.innerText()).trim(), 'Home Screen guide', `Settings offers it again (${where})`);
         await replay.tap();
         await clip.waitFor({timeout: 10000}).catch(() => assert.fail(`Settings plays the guide again (${where})`));
         assert.deepEqual(page.errors, []);

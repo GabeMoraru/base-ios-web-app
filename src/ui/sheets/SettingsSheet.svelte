@@ -7,7 +7,7 @@
   import Icon from '../parts/Icon.svelte';
   import {openHomeScreenGuide} from './index.ts';
 
-  const homeScreenGuideLabel = canAddToHomeScreen() ? 'Add to Home Screen' : 'How to add to Home Screen';
+  const homeScreenGuideLabel = canAddToHomeScreen() ? 'Add to Home Screen' : 'Home Screen guide';
 </script>
 
 {#if account.available}

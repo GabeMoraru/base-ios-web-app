@@ -74,7 +74,8 @@ the column like a phone.
   account's copy catches up after the reload, and the reload lands on the same screen (`onReloadForNewBuild`). State
   that must survive one lives in `persisted()`, never only in memory.
 - Add to Home Screen: a first visit in iPhone Safari opens `HomeScreenGuide.svelte` once (a miniature iPhone acting out
-  each tap with the app's own icon and name); Settings reopens it. Give it a `preview` of the app's first screen.
+  each tap with the app's own icon and name); Settings reopens it anywhere, the Home Screen app included. Give it a
+  `preview` of the app's first screen.
 - Icon and launch screens: `brand/icon.svg` is the art (full bleed, square; iOS rounds it). `npm run assets` renders
   `public/icons/` and a launch screen per iPhone into `public/splash/`; `test/assets.js` fails when they are stale or
   missing, or when the config breaks a rule (short name over 12 characters, a light background under white status text).
