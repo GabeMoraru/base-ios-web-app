@@ -45,7 +45,7 @@ try {
       }, GUIDE);
       assert.equal(overflow, 0, `the guide fits without scrolling (${where})`);
 
-      // every scene plays: the dot rests on what each tap names, and hides once the app is open
+      // every scene plays: the dot presses what each tap names only once it is on it, and hides once the app is open
       const sceneCount = await page.evaluate(() => {
         // real time: each scene holds long enough for its dot to land even on a loaded CI runner
         T.pace.scale = 1;
@@ -70,7 +70,11 @@ try {
                 b = touch.getBoundingClientRect();
               const x = b.left + b.width / 2,
                 y = b.top + b.height / 2;
-              return x > a.left && x < a.right && y > a.top && y < a.bottom;
+              const onTarget = x > a.left && x < a.right && y > a.top && y < a.bottom;
+              // a press anywhere else is the bug this guards: wait for the press, then it must be on target
+              if (!touch.classList.contains('pressing')) return false;
+              if (!onTarget) throw new Error(`scene ${scene}: the dot pressed off its target`);
+              return true;
             },
             {scene, selector: GUIDE},
             {timeout: 10000},

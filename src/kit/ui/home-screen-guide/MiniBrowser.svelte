@@ -4,14 +4,14 @@
   import type {Snippet} from 'svelte';
   import Glyph from './Glyph.svelte';
 
-  let {step, host, page}: {step: number; host: string; page: Snippet} = $props();
+  let {step, pressedStep, host, page}: {step: number; pressedStep: number; host: string; page: Snippet} = $props();
 </script>
 
 <div class="page">{@render page()}</div>
 <div class="bar">
   <span class="round"><Glyph name="back" /></span>
   <span class="url">
-    <span class={['menuButton', step === 0 && 'hit']} data-target="0"><Glyph name="menu" /></span>
+    <span class={['menuButton', pressedStep === 0 && 'hit']} data-target="0"><Glyph name="menu" /></span>
     <span class="host">{host}</span><Glyph name="reload" />
   </span>
   <span class="round"><Glyph name="tabs" /></span>
@@ -19,7 +19,7 @@
 <div class={['dim', step >= 2 && step <= 4 && 'shown']}></div>
 <div class={['menu', step === 1 && 'shown']}>
   <span><Glyph name="siri" />Ask Siri</span>
-  <span class={[step === 1 && 'hit']} data-target="1"><Glyph name="share" />Share</span>
+  <span class={[pressedStep === 1 && 'hit']} data-target="1"><Glyph name="share" />Share</span>
   <span><Glyph name="bookmark" />Add to Bookmarks</span>
   <span><Glyph name="page" />Find on Page</span>
   <span><Glyph name="zoom" />Page Zoom</span>
@@ -118,7 +118,7 @@
   }
   .hit {
     background: #ffffff33;
-    transition: background-color 0.12s 1s;
+    transition: background-color 0.12s;
   }
   @media (prefers-reduced-motion: reduce) {
     .menu {
