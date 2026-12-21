@@ -9,21 +9,7 @@ const framesOf = (page) => page.evaluate(() => document.querySelector('canvas')?
 const browser = await launch();
 try {
   const page = await newPhonePage(browser);
-  // every WebGL context the page makes, and how many were freed (lost) since
-  await page.addInitScript(() => {
-    window.webglContexts = {created: 0, lost: 0};
-    const getContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
-      const isNew = /webgl/.test(kind) && !this.webglCounted;
-      const context = getContext.call(this, kind, ...rest);
-      if (isNew && context) {
-        this.webglCounted = true;
-        window.webglContexts.created++;
-        this.addEventListener('webglcontextlost', () => window.webglContexts.lost++);
-      }
-      return context;
-    };
-  });
+
   const warnings = [];
   page.on('console', (message) => message.type() === 'warning' && warnings.push(message.text()));
   await open(page);
@@ -58,7 +44,24 @@ try {
   assert.ok((await framesOf(page)) > coveredFrames, 'frames come back when the sheet closes');
   console.log('Passed stage: animates, sleeps while hidden or under a sheet');
 
-  // in and out of the playground: each scene is disposed with its screen, its context freed
+  // in and out of the playground: each scene is disposed with its screen, its context freed. Counted from here on:
+  // every WebGL context the page holds or makes, and how many were freed (lost). Patched only now: patched from the
+  // first load (an init script), the frame checks above failed on a loaded machine, though not why
+  await page.evaluate(() => {
+    window.webglContexts = {created: 0, lost: 0};
+    const count = (canvas) => {
+      canvas.webglCounted = true;
+      window.webglContexts.created++;
+      canvas.addEventListener('webglcontextlost', () => window.webglContexts.lost++);
+    };
+    document.querySelectorAll('canvas').forEach(count);
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+      const context = getContext.call(this, kind, ...rest);
+      if (/webgl/.test(kind) && context && !this.webglCounted) count(this);
+      return context;
+    };
+  });
   for (let round = 0; round < 4; round++) {
     await page.evaluate(showScene, round % 2 ? 'home' : 'playground');
     await page.waitForSelector('canvas[data-ready]');
