@@ -110,7 +110,8 @@ try {
         problems.push('desktop: Escape with a sheet open went back instead of closing the sheet');
       await page.keyboard.press('Escape');
       await page
-        .waitForFunction(() => T.navigator.current.screen === 'home', null, {timeout: 3000})
+        // the screen change waits for frames, slow with 3D drawn in software on a busy CI runner
+        .waitForFunction(() => T.navigator.current.screen === 'home', null, {timeout: 15000})
         .catch(() => problems.push('desktop: Escape does not go back'));
     }
     problems.push(...page.errors.map((error) => `${phoneName}: page error ${error}`));
