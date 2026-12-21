@@ -1,7 +1,7 @@
 # The base: how every app made from it works
 
 Shared by every app made from base-ios-web-app; `npm run sync-base` refreshes it with `src/kit/` and the rest of the
-base (`BASE_OWNED_PATHS` in `scripts/sync-base.js`). App-specific notes go in CLAUDE.md, never here.
+base (`BASE_OWNED_PATHS` in `scripts/sync-base.js`) and records the base commit in `.base-version`. App-specific notes go in CLAUDE.md, never here.
 
 Svelte 5 (runes; class arrays, `{@attach}`, `onclick`; no `class:`, `use:`, `on:`, `export let`) + strict TypeScript +
 Vite, three.js for 3D, Firebase for optional sign-in and sync. Node 24. Name things verbosely

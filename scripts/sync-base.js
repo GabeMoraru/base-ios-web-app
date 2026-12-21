@@ -7,10 +7,20 @@
 // brand/, its docs, test/support/scenes.js and groups.js, package.json) are never touched. Folders in
 // MIRRORED_DIRECTORIES become exact copies (a file the base removed goes); other folders only gain and update files,
 // so an app's own workflows beside the base's stay. package.json differences are listed, not applied.
-// Refuses to run while a base-owned path has uncommitted changes (they would be overwritten). Afterwards: review the
-// diff, `npm install && npm run check && npm test`, commit.
+// Refuses to run while a base-owned path has uncommitted changes (they would be overwritten). Records the base commit
+// it synced from in .base-version. Afterwards: review the diff, `npm install && npm run check && npm test`, commit.
 import {execFileSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync} from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, isAbsolute, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -33,7 +43,6 @@ export const BASE_OWNED_PATHS = [
   'scripts/app-shell.js',
   'scripts/parallel.js',
   'scripts/assets.js',
-  'scripts/create-app.js',
   'scripts/sync-base.js',
   // the test harness and the tests every app keeps (they read the app through test/support/scenes.js)
   'test/support/app.js',
@@ -50,12 +59,19 @@ export const BASE_OWNED_PATHS = [
   'test/assets.js',
   'test/build.js',
   'test/install.js',
-  'test/create-app.js',
-  // CI, auto-merge, deploy; agent tooling
+  // the sync backend's rules and emulators (the document layout of src/kit/backend/cloud.svelte.ts)
+  'firestore.rules',
+  'firebase.json',
+  // CI, auto-merge, deploy; agent tooling; the kit's docs
   '.github/',
   '.claude/hooks/',
+  '.claude/settings.json',
   'CLAUDE-KIT.md',
+  'BACKEND.md',
 ];
+// base-only, never synced (create-app removes them from a new app): scripts/create-app.js, test/create-app.js
+/** the base commit an app was last synced to */
+export const BASE_VERSION_FILE = '.base-version';
 /** folders the base owns whole: after a sync they hold exactly the base's files */
 export const MIRRORED_DIRECTORIES = ['src/kit/'];
 /** never written, whatever a future BASE_OWNED_PATHS says: the app's identity, code, look, docs and test choices */
@@ -148,28 +164,37 @@ function syncBase({ref, from, dryRun, appRoot}) {
     // no --ref: the base repository's main, or a local checkout as it stands (its HEAD, even detached, as in CI)
     const branch = ref || (isLocalPath ? '' : 'main');
     git(['clone', '--quiet', '--depth', '1', ...(branch ? ['--branch', branch] : []), source, baseRoot], tmpdir());
+    const baseCommit = git(['rev-parse', 'HEAD'], baseRoot).trim();
+    const versionPath = join(appRoot, BASE_VERSION_FILE);
+    const lastSynced = existsSync(versionPath) ? readFileSync(versionPath, 'utf8').trim() : 'never synced';
+    console.log(`Base commit ${baseCommit} (this app: ${lastSynced}).`);
     const changes = plannedChanges(baseRoot, appRoot);
     const packageNotes = packageDifferences(baseRoot, appRoot);
     const summary = changes.map(({file, change}) => `  ${change.padEnd(6)} ${file}`).join('\n');
     console.log(changes.length ? `Base files that differ (${from} ${ref}):\n${summary}` : 'Base files: up to date.');
     if (packageNotes.length)
       console.log(`package.json (not changed; apply by hand):\n${packageNotes.map((n) => '  ' + n).join('\n')}`);
-    if (dryRun || !changes.length) return changes;
+    if (dryRun) return changes;
 
-    const uncommitted = git(['status', '--porcelain', '--', ...BASE_OWNED_PATHS]).trim();
-    if (uncommitted)
-      throw new Error(`sync-base: commit or stash these first, a sync would overwrite them:\n${uncommitted}`);
-    for (const {file, change} of changes) {
-      const target = join(appRoot, file);
-      if (change === 'remove') rmSync(target);
-      else {
-        mkdirSync(dirname(target), {recursive: true});
-        cpSync(join(baseRoot, file), target);
+    if (changes.length) {
+      const uncommitted = git(['status', '--porcelain', '--', ...BASE_OWNED_PATHS]).trim();
+      if (uncommitted)
+        throw new Error(`sync-base: commit or stash these first, a sync would overwrite them:\n${uncommitted}`);
+      for (const {file, change} of changes) {
+        const target = join(appRoot, file);
+        if (change === 'remove') rmSync(target);
+        else {
+          mkdirSync(dirname(target), {recursive: true});
+          cpSync(join(baseRoot, file), target);
+        }
       }
     }
-    console.log(`\nSynced ${changes.length} files. Next: review \`git diff\`, then`);
-    console.log('  npm install && npm run check && npm test');
-    console.log('and commit ("Sync base").');
+    writeFileSync(versionPath, baseCommit + '\n');
+    if (changes.length) {
+      console.log(`\nSynced ${changes.length} files. Next: review \`git diff\`, then`);
+      console.log('  npm install && npm run check && npm test');
+      console.log(`and commit with ${BASE_VERSION_FILE} ("Sync base").`);
+    }
     return changes;
   } finally {
     rmSync(baseRoot, {recursive: true, force: true});

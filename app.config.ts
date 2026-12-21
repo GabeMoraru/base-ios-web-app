@@ -1,5 +1,6 @@
 /* The app's identity, in one place. Read by vite.config.ts (page title, manifest, launch screens), scripts/assets.js
-   (icons and launch screens), the Add to Home Screen guide, the service worker's cache name and services/cloud.
+   (icons and launch screens), the Add to Home Screen guide, the service worker's cache name and the sync
+   backend's storage keys (src/kit/backend/cloud.svelte.ts).
    Plain data, erasable TypeScript only: Node imports this file directly (scripts, tests, CI).
    `npm run create-app` rewrites it for a new app; after changing colors, the name or brand/icon.svg run `npm run assets`. */
 
@@ -18,7 +19,7 @@ export interface AppConfig {
   /** the launch screen's name and the accent the theme starts from (src/styles/theme.css reads its own copy) */
   accentColor: string;
   /** Firebase web config (not a secret: firestore.rules decide who reads what). Empty apiKey = no sign-in, saves stay
-      on the device. See the enable-backend skill. */
+      on the device. See BACKEND.md. */
   firebase: {apiKey: string; authDomain: string; projectId: string; appId: string};
 }
 
