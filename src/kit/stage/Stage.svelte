@@ -1,6 +1,6 @@
 <!-- A canvas that runs a scene (kit/stage/scene.ts): 2D canvas or three.js. It sizes the canvas to its box at a capped
      pixel ratio, runs frames only while the scene asks for them, the page is visible and the stage is on screen, and
-     disposes the scene with the component. It also holds still under an open sheet. Reduced motion: no continuous loop (frames on invalidate only). A scene
+     disposes the scene with the component. It also holds still under an open sheet, and draws at fewer pixels when frames run slow. Reduced motion: no continuous loop (frames on invalidate only). A scene
      that fails to start (no WebGL) shows `fallback`. Give the stage its size with CSS on a wrapper. -->
 <script lang="ts">
   import type {Snippet} from 'svelte';
@@ -23,6 +23,10 @@
     fallback?: Snippet;
   } = $props();
 
+  /** frames per look at the frame time; slower than this on average and the stage draws at fewer pixels */
+  const FRAMES_PER_RESOLUTION_CHECK = 30,
+    SLOW_FRAME_MILLISECONDS = 24,
+    MIN_RENDER_SCALE = 0.4;
   let failed = $state(false);
   /** set by run(): asks for a frame after something that paused the stage ends */
   let wake = () => {};
@@ -38,6 +42,10 @@
       frameRequest = 0,
       lastTime = 0,
       framesDrawn = 0,
+      // dynamic resolution: a scene whose frames run slow (an older iPhone, software WebGL) draws at fewer pixels,
+      // stepping down until it keeps up, instead of stuttering
+      renderScale = 1,
+      slowFrameCheck = {frames: 0, milliseconds: 0},
       onScreen = true,
       animating = false;
     const context: SceneContext = {
@@ -59,8 +67,10 @@
     function drawFrame(time: number) {
       frameRequest = 0;
       if (!canRun()) return;
-      const delta = lastTime ? Math.min(100, time - lastTime) : 16;
+      const sinceLastFrame = lastTime ? time - lastTime : 0;
+      const delta = lastTime ? Math.min(100, sinceLastFrame) : 16;
       lastTime = time;
+      if (sinceLastFrame) adaptResolution(sinceLastFrame);
       animating = !!instance!.frame(time, delta) && !context.reducedMotion;
       // a count tests read (test/stage.js); a property, not an attribute: a DOM change every frame would never let the
       // page look settled
@@ -68,11 +78,22 @@
       if (animating) requestFrame();
       else lastTime = 0;
     }
+    function adaptResolution(frameMilliseconds: number) {
+      slowFrameCheck.frames += 1;
+      slowFrameCheck.milliseconds += frameMilliseconds;
+      if (slowFrameCheck.frames < FRAMES_PER_RESOLUTION_CHECK) return;
+      const averageMilliseconds = slowFrameCheck.milliseconds / slowFrameCheck.frames;
+      slowFrameCheck = {frames: 0, milliseconds: 0};
+      if (averageMilliseconds <= SLOW_FRAME_MILLISECONDS || renderScale <= MIN_RENDER_SCALE) return;
+      renderScale = Math.max(MIN_RENDER_SCALE, renderScale * 0.75);
+      measure();
+      instance?.resize?.(context);
+    }
     function measure() {
       const box = canvas.getBoundingClientRect();
       context.width = Math.max(1, Math.round(box.width));
       context.height = Math.max(1, Math.round(box.height));
-      context.pixelRatio = Math.min(maxPixelRatio, window.devicePixelRatio || 1);
+      context.pixelRatio = Math.min(maxPixelRatio, window.devicePixelRatio || 1) * renderScale;
       canvas.width = Math.round(context.width * context.pixelRatio);
       canvas.height = Math.round(context.height * context.pixelRatio);
     }

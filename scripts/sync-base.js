@@ -125,7 +125,7 @@ export function packageDifferences(baseRoot, appRoot) {
 }
 
 function parseArguments(argv) {
-  const options = {ref: 'main', from: BASE_REPOSITORY, dryRun: false, appRoot: process.cwd()};
+  const options = {ref: '', from: BASE_REPOSITORY, dryRun: false, appRoot: process.cwd()};
   for (let index = 0; index < argv.length; index++) {
     const argument = argv[index];
     if (argument === '--dry-run') options.dryRun = true;
@@ -145,7 +145,9 @@ function syncBase({ref, from, dryRun, appRoot}) {
   const source = isLocalPath ? pathToFileURL(resolve(appRoot, from)).href : from;
   const baseRoot = mkdtempSync(join(tmpdir(), 'base-sync-'));
   try {
-    git(['clone', '--quiet', '--depth', '1', '--branch', ref, source, baseRoot], tmpdir());
+    // no --ref: the base repository's main, or a local checkout as it stands (its HEAD, even detached, as in CI)
+    const branch = ref || (isLocalPath ? '' : 'main');
+    git(['clone', '--quiet', '--depth', '1', ...(branch ? ['--branch', branch] : []), source, baseRoot], tmpdir());
     const changes = plannedChanges(baseRoot, appRoot);
     const packageNotes = packageDifferences(baseRoot, appRoot);
     const summary = changes.map(({file, change}) => `  ${change.padEnd(6)} ${file}`).join('\n');

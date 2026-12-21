@@ -3,7 +3,7 @@
 // scrolling, acts out every tap (the touch dot lands on what each scene taps), and pauses. Opened from the Home Screen,
 // or in a desktop browser, it never shows, and Settings doesn't offer it.
 import assert from 'node:assert/strict';
-import open, {IPHONES, launch, newPhonePage} from './support/app.js';
+import open, {IPHONES, launch, newPhonePage, oneAtATime} from './support/app.js';
 
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
@@ -13,14 +13,15 @@ const GUIDE = '[data-sheet="Add to Home Screen"]';
 
 const browser = await launch();
 try {
-  await Promise.all(
+  await oneAtATime(
     [
       {phone: IPHONES.se, userAgent: IPHONE_SAFARI},
       {phone: IPHONES.pro, userAgent: IPHONE_SAFARI},
       {phone: IPHONES.proMax, userAgent: IPHONE_SAFARI},
       {phone: IPHONES.pro, userAgent: IPHONE_SAFARI, homeScreenApp: true},
       {phone: IPHONES.pro},
-    ].map(async ({phone, userAgent, homeScreenApp}) => {
+    ],
+    async ({phone, userAgent, homeScreenApp}) => {
       const where = `${phone.width}×${phone.height}${userAgent ? ' Safari' : ' desktop'}${homeScreenApp ? ' Home Screen app' : ''}`;
       const page = await newPhonePage(browser, {phone, userAgent});
       if (homeScreenApp) await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', {value: true}));
@@ -98,7 +99,7 @@ try {
       await page.locator('#openHomeScreenGuide').tap();
       await clip.waitFor({timeout: 10000}).catch(() => assert.fail('Settings opens the guide'));
       assert.deepEqual(page.errors, []);
-    }),
+    },
   );
   console.log('Passed Add to Home Screen guide: offered once in Safari, fits, acts out every tap, pauses');
 } finally {
