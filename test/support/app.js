@@ -118,6 +118,8 @@ export default async function open(page, {settleMs = 250, animationSpeed = ANIMA
 export const waitForStillness = (page, timeout = 15000) =>
   page.waitForFunction(
     () =>
+      // a lazy sheet still loading has not started its entrance: nothing runs yet, but it is not still
+      !(window.T?.sheets?.open ?? []).some((sheet) => sheet.load && !sheet.component) &&
       !document
         .getAnimations()
         .some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity),

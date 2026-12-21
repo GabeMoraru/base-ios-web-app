@@ -14,6 +14,7 @@ import {fileURLToPath} from 'node:url';
 import {build} from 'vite';
 import appConfig from '../app.config.ts';
 import {launch, newPhonePage} from './support/app.js';
+import fakeFirebase from './support/firebase.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 // two deploys: the same app, its scripts under new names (as any code change gives them)
@@ -95,6 +96,8 @@ async function eventually(check, what, timeoutMs = 15000) {
 const browser = await launch();
 try {
   const page = await newPhonePage(browser);
+  // the production bundle, but never a real Firebase project: its sign-in iframe holds the page's load event
+  await page.context().addInitScript(fakeFirebase);
   const {errors} = page;
   page.on('requestfailed', (request) => {
     // a navigation the test itself abandons is not the app's failure
@@ -233,6 +236,7 @@ try {
 
   // left open and untouched: a deploy still arrives (the idle check), with no return from the background
   const idleContext = await browser.newContext({viewport: {width: 402, height: 874}, serviceWorkers: 'block'});
+  await idleContext.addInitScript(fakeFirebase);
   const idle = await idleContext.newPage();
   await idle.clock.install();
   servedDir = currentDir;

@@ -34,6 +34,12 @@ const codeOf = (text) =>
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/^\s*\/\/.*$/gm, '');
 
+/** the values of every `property: value` in a component's styles or a stylesheet whose property matches `property` */
+const declarationsOf = (file, property) =>
+  [...codeOf(stylesOf(file)).matchAll(new RegExp(`(?:^|[{;\\s])(?:${property.source})\\s*:([^;}]*)`, 'g'))].map(
+    (match) => match[1],
+  );
+
 const RULES = [
   {
     what: 'no :hover outside @media (hover: hover) (an iPhone has no hover; a tap leaves it stuck): use :active',
@@ -59,6 +65,38 @@ const RULES = [
     // the Add to Home Screen guide draws iOS's own chrome in iOS's own colors
     allowed: ['src/styles/theme.css', 'src/kit/ui/HomeScreenGuide.svelte', 'src/kit/ui/home-screen-guide/'],
     find: (file) => /#[0-9a-f]{3,8}\b/i.test(codeOf(stylesOf(file))),
+  },
+  {
+    what: 'type sizes are tokens (--font-* in src/styles/theme.css), never a px, pt or rem font size of its own',
+    // the guide's miniature iPhone (and the app's own screen in it) has a scale of its own; kit.css floors fields at 16px (iOS zooms
+    // into a smaller one)
+    allowed: [
+      'src/styles/theme.css',
+      'src/kit/ui/HomeScreenGuide.svelte',
+      'src/kit/ui/home-screen-guide/',
+      'src/ui/sheets/HomeScreenGuideSheet.svelte',
+      'src/kit/styles/kit.css',
+    ],
+    find: (file) =>
+      declarationsOf(file, /font(?:-size)?/).some((value) =>
+        // a length left once the tokens are taken out: `900 52px/1 var(--font-family-display)` is caught; em stays
+        // allowed, a size relative to the text it sits in (an inline code run)
+        /\d(px|pt|rem)\b/.test(value.replace(/var\([^()]*\)/g, '')),
+      ),
+  },
+  {
+    what: 'radii are tokens (--radius-* in src/styles/theme.css; 50% for a circle), never a length of their own',
+    allowed: [
+      'src/styles/theme.css',
+      'src/kit/ui/HomeScreenGuide.svelte',
+      'src/kit/ui/home-screen-guide/',
+      'src/ui/sheets/HomeScreenGuideSheet.svelte',
+    ],
+    find: (file) =>
+      declarationsOf(file, /border(?:-[a-z]+)*-radius/).some(
+        // derived from a token (concentric: calc(var(--radius-small) + 2px), or a fallback) counts as the token
+        (value) => !/var\(--radius-/.test(value) && /\d(px|pt|rem|em)\b/.test(value),
+      ),
   },
   {
     what: 'Svelte 5 only: class={[...]} not class:, {@attach} not use:, onclick not on:click, $props not export let',

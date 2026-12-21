@@ -2,8 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <!-- maximum-scale: a Home Screen app that zooms into a field stays zoomed; viewport-fit: draw under the notch -->
-    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+    <!-- pinch zoom stays on (WCAG 1.4.4): fields are 16px or more (kit.css), so iOS never zooms into one by itself;
+         viewport-fit: draw under the notch -->
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <!-- content runs under a translucent status bar (white text): the theme stays dark -->

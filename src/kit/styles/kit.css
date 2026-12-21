@@ -144,11 +144,13 @@ html[data-navigation='pop']::view-transition-old(root) {
 html[data-navigation='pop']::view-transition-new(root) {
   animation: var(--duration-screen) var(--ease-screen) both kitScreenInLeft;
 }
+/* a cross fade keeps the old screen opaque under the new one fading in: fading both out and in at once shows the
+   background through them mid-way (the screen dims) */
 html[data-navigation='fade']::view-transition-old(root) {
-  animation: var(--duration-base) var(--ease-out) both kitFadeOut;
+  animation: none;
 }
 html[data-navigation='fade']::view-transition-new(root) {
-  animation: var(--duration-base) var(--ease-out) both kitFadeIn;
+  animation: var(--duration-fast) var(--ease-out) both kitFadeIn;
 }
 @keyframes kitScreenOutLeft {
   to {
@@ -193,7 +195,6 @@ html[data-navigation='fade']::view-transition-new(root) {
     scroll-behavior: auto !important;
   }
   /* a change of screen is a short cross fade (kit/motion.ts viewTransition picks 'fade') */
-  html[data-navigation='fade']::view-transition-old(root),
   html[data-navigation='fade']::view-transition-new(root) {
     animation-duration: 150ms;
   }

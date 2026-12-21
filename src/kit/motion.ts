@@ -34,6 +34,10 @@ export const EASE = {
   get spring() {
     return cssToken('--ease-spring');
   },
+  /** a screen sliding in or out (a push, a pop) */
+  get screen() {
+    return cssToken('--ease-screen');
+  },
   /** a bottom sheet rising from the edge */
   get sheet() {
     return cssToken('--ease-sheet');

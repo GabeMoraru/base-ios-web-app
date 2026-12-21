@@ -47,16 +47,42 @@
   }
   $effect(() => registerClose(close));
 
+  // read before the content shows: a field in it may take the focus as it appears
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  // a modal: focus moves to the title (or stays in a field of the sheet that took it), the rest of the page (a sheet
+  // beneath too) goes inert, and on close focus returns to whatever opened it
+  function holdFocusWhileOpen(sheetNode: HTMLElement) {
+    const layer = sheetNode.parentElement;
+    if (!layer) throw new Error('A sheet must be rendered inside an element');
+    const ownDim = sheetNode.previousElementSibling;
+    const madeInert = [...layer.children].filter(
+      (sibling): sibling is HTMLElement =>
+        sibling instanceof HTMLElement && sibling !== sheetNode && sibling !== ownDim && !sibling.inert,
+    );
+    for (const sibling of madeInert) sibling.inert = true;
+    if (!sheetNode.contains(document.activeElement))
+      sheetNode.querySelector<HTMLElement>('.head h2')?.focus({preventScroll: true});
+    return () => {
+      for (const sibling of madeInert) sibling.inert = false;
+      if (opener?.isConnected) opener.focus({preventScroll: true});
+    };
+  }
+
   // pull the grabber down to close (far, or flicked); a short pull springs back, carrying the release speed
   const CLOSE_PULL_PX = 120,
     CLOSE_FLICK_PX_PER_MS = 0.6;
+  // read once as the pull starts: reading it on every move, right after the transform write, forced a style recalc
+  let panelHeightAtPullStart = 1;
   const pullDown = draggable({
     axis: 'y',
+    onStart() {
+      panelHeightAtPullStart = panel.offsetHeight || 1;
+    },
     onMove({deltaY}) {
       const pulledDown = Math.max(0, deltaY);
       panel.dataset.dragging = 'true';
       panel.style.transform = `translateY(${pulledDown}px)`;
-      dim.style.opacity = String(1 - Math.min(1, pulledDown / panel.offsetHeight));
+      dim.style.opacity = String(1 - Math.min(1, pulledDown / panelHeightAtPullStart));
     },
     onEnd({deltaY, velocityY}) {
       const pulledDown = Math.max(0, deltaY);
@@ -83,6 +109,7 @@
   bind:this={panel}
   {@attach enter}
   {@attach slideOnResize}
+  {@attach holdFocusWhileOpen}
   style:--depth={depth}
   role="dialog"
   aria-modal="true"
@@ -93,7 +120,7 @@
     <i></i>
   </div>
   <header class="head">
-    <h2>{title}</h2>
+    <h2 tabindex="-1">{title}</h2>
     <button class="barButton" id="closeSheet" aria-label="Close" onclick={close}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
     </button>
@@ -125,7 +152,9 @@
       0 -18px 50px rgb(0 0 0 / 0.55);
     padding-bottom: var(--bottom-clear);
   }
+  /* the sheet is a flex column: a tall body must never squash the grabber or the head */
   .grabber {
+    flex: none;
     display: grid;
     place-items: center;
     height: 24px;
@@ -134,10 +163,11 @@
   .grabber i {
     width: 40px;
     height: 5px;
-    border-radius: 3px;
+    border-radius: var(--radius-pill, 999px);
     background: var(--color-text-faint);
   }
   .head {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -147,6 +177,10 @@
   h2 {
     margin: 0;
     font: var(--font-title);
+  }
+  /* focused on open so screen readers start at the title; it is no control, so no ring */
+  h2:focus {
+    outline: none;
   }
   .body {
     overflow-y: auto;

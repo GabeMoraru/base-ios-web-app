@@ -20,7 +20,7 @@ color or curve (`test/conventions.js`). An app's design gives them values, and m
 - Type: `--font-family-text`, `--font-family-display`, and the styles `--font-large-title`, `--font-title`,
   `--font-headline`, `--font-body`, `--font-callout`, `--font-caption`. Fields stay at 16 px or more (iOS zooms into
   smaller ones).
-- Shape and space: `--radius-small`, `--radius-medium`, `--radius-large`, `--radius-sheet`; `--shadow-raised`; the
+- Shape and space: `--radius-small`, `--radius-medium`, `--radius-large`, `--radius-sheet`, `--radius-pill`; `--shadow-raised`; the
   spacing steps `--space-1` … `--space-8` and `--page-gutter`. Tap targets stay at least `--tap-min` (44 px).
 - Motion: `--ease-out` (settling in), `--ease-in` (exits), `--ease-spring` (pops), `--ease-sheet` and
   `--ease-screen` (iOS's sheet and push curves); `--duration-fast` (also the longest fade reduced motion allows),

@@ -144,8 +144,14 @@ export function pageTools() {
   window.__taps = {
     async settle(timeoutMs = 15000) {
       const start = performance.now();
+      // quiet across a rendered frame: an animation that just finished sends its finish event (where a Svelte
+      // transition lets go of its last frame) only with the next frame, which a slow software-rendered frame delays
+      const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
       while (performance.now() - start < timeoutMs) {
-        if (quietFor(160)) return true;
+        if (quietFor(160)) {
+          await nextFrame();
+          if (quietFor(160)) return true;
+        }
         await new Promise((r) => setTimeout(r, 40));
       }
       return false;
