@@ -59,7 +59,15 @@ try {
             if (r.left < -0.5 || r.right > width + 0.5) out.push(`${name} is off screen sideways`);
             if (phone.desktop && (r.left < column.left - 0.5 || r.right > column.right + 0.5))
               out.push(`${name} is outside the app's column`);
-            if (!scrolling && (r.top < -0.5 || r.bottom > height + 0.5)) out.push(`${name} is off screen`);
+            if (!scrolling && (r.top < -0.5 || r.bottom > height + 0.5)) {
+              // what placed it there: the sheet, the keyboard inset the kit measured, the visual viewport, the scroll
+              const sheet = el.closest('[role=dialog]')?.getBoundingClientRect();
+              const keyboard =
+                getComputedStyle(document.documentElement).getPropertyValue('--keyboard-inset') || 'unset';
+              out.push(
+                `${name} is off screen (${Math.round(r.top)}–${Math.round(r.bottom)}; sheet ${sheet ? `${Math.round(sheet.top)}–${Math.round(sheet.bottom)}` : 'none'}, keyboard inset ${keyboard}, visual viewport ${Math.round(visualViewport.height)} at ${Math.round(visualViewport.offsetTop)}, scrollY ${scrollY})`,
+              );
+            }
             if (Math.min(r.width, r.height) < 43.5)
               out.push(`${name} is too small to tap (${Math.round(r.width)}×${Math.round(r.height)})`);
             if (el.scrollWidth > el.clientWidth + 1 && el.tagName === 'BUTTON') out.push(`${name}'s label is clipped`);
