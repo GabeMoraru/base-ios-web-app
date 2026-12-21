@@ -1,0 +1,151 @@
+<!-- A canvas that runs a scene (kit/stage/scene.ts): 2D canvas or three.js. It sizes the canvas to its box at a capped
+     pixel ratio, runs frames only while the scene asks for them, the page is visible and the stage is on screen, and
+     disposes the scene with the component. Reduced motion: no continuous loop (frames on invalidate only). A scene
+     that fails to start (no WebGL) shows `fallback`. Give the stage its size with CSS on a wrapper. -->
+<script lang="ts">
+  import type {Snippet} from 'svelte';
+  import {reducedMotion} from '../motion.ts';
+  import type {Scene, SceneContext, SceneModule, ScenePointer} from './scene.ts';
+
+  let {
+    scene,
+    label,
+    maxPixelRatio = 2,
+    fallback,
+  }: {
+    /** the scene's module, lazily: () => import('../scenes/Orb.ts') */
+    scene: () => Promise<SceneModule>;
+    /** what the scene shows, for VoiceOver (the canvas is an image to it) */
+    label: string;
+    /** 3x screens drawn at 2x look the same in motion and cost half the GPU fill */
+    maxPixelRatio?: number;
+    fallback?: Snippet;
+  } = $props();
+
+  let failed = $state(false);
+
+  function run(canvas: HTMLCanvasElement) {
+    let instance: Scene | null = null,
+      disposed = false,
+      frameRequest = 0,
+      lastTime = 0,
+      onScreen = true,
+      animating = false;
+    const context: SceneContext = {
+      canvas,
+      width: 1,
+      height: 1,
+      pixelRatio: 1,
+      reducedMotion: reducedMotion.matches,
+      invalidate: () => requestFrame(),
+    };
+    const canRun = () => !disposed && instance && onScreen && document.visibilityState === 'visible';
+    function requestFrame() {
+      if (!frameRequest && canRun()) frameRequest = requestAnimationFrame(drawFrame);
+    }
+    function drawFrame(time: number) {
+      frameRequest = 0;
+      if (!canRun()) return;
+      const delta = lastTime ? Math.min(100, time - lastTime) : 16;
+      lastTime = time;
+      animating = !!instance!.frame(time, delta) && !context.reducedMotion;
+      canvas.dataset.frames = String(Number(canvas.dataset.frames ?? 0) + 1);
+      if (animating) requestFrame();
+      else lastTime = 0;
+    }
+    function measure() {
+      const box = canvas.getBoundingClientRect();
+      context.width = Math.max(1, Math.round(box.width));
+      context.height = Math.max(1, Math.round(box.height));
+      context.pixelRatio = Math.min(maxPixelRatio, window.devicePixelRatio || 1);
+      canvas.width = Math.round(context.width * context.pixelRatio);
+      canvas.height = Math.round(context.height * context.pixelRatio);
+    }
+    const resizeObserver = new ResizeObserver(() => {
+      measure();
+      instance?.resize?.(context);
+      requestFrame();
+    });
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      requestFrame();
+    });
+    const onVisibility = () => {
+      lastTime = 0;
+      requestFrame();
+    };
+    const onMotionPreference = () => {
+      context.reducedMotion = reducedMotion.matches;
+      requestFrame();
+    };
+    const pointer = (type: ScenePointer['type']) => (event: PointerEvent) => {
+      if (!instance?.pointer) return;
+      if (type === 'down') canvas.setPointerCapture(event.pointerId);
+      const box = canvas.getBoundingClientRect(),
+        x = event.clientX - box.left,
+        y = event.clientY - box.top;
+      instance.pointer({
+        type,
+        x,
+        y,
+        normalizedX: (x / box.width) * 2 - 1,
+        normalizedY: -((y / box.height) * 2 - 1),
+        pointerId: event.pointerId,
+      });
+      requestFrame();
+    };
+    const listeners: [string, (event: PointerEvent) => void][] = [
+      ['pointerdown', pointer('down')],
+      ['pointermove', pointer('move')],
+      ['pointerup', pointer('up')],
+      ['pointercancel', pointer('up')],
+    ];
+
+    measure();
+    scene()
+      .then(async (module) => {
+        const created = await module.default(context);
+        if (disposed) return created.dispose();
+        instance = created;
+        canvas.dataset.ready = 'true';
+        resizeObserver.observe(canvas);
+        visibilityObserver.observe(canvas);
+        document.addEventListener('visibilitychange', onVisibility);
+        reducedMotion.addEventListener('change', onMotionPreference);
+        for (const [type, listener] of listeners) canvas.addEventListener(type, listener as EventListener);
+        requestFrame();
+      })
+      .catch((error: unknown) => {
+        console.warn(`Scene "${label}" could not start; showing its fallback`, error);
+        failed = true;
+      });
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frameRequest);
+      resizeObserver.disconnect();
+      visibilityObserver.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      reducedMotion.removeEventListener('change', onMotionPreference);
+      for (const [type, listener] of listeners) canvas.removeEventListener(type, listener as EventListener);
+      instance?.dispose();
+      instance = null;
+    };
+  }
+</script>
+
+{#if failed}
+  {@render fallback?.()}
+{:else}
+  <!-- the label inside a canvas is what VoiceOver reads for it -->
+  <canvas class="stage" {@attach run}>{label}</canvas>
+{/if}
+
+<style>
+  .stage {
+    width: 100%;
+    height: 100%;
+    /* the scene handles its own gestures; vertical page scroll still works where the scene allows it (pan-y) */
+    touch-action: pan-y;
+  }
+</style>

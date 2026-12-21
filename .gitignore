@@ -1,0 +1,9 @@
+node_modules
+dist/
+test-results/
+.eslintcache
+.DS_Store
+*-debug.log
+# agents' git worktrees, and each person's own Claude Code settings
+.claude/worktrees/
+.claude/settings.local.json

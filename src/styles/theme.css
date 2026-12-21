@@ -1,0 +1,64 @@
+/* The app's look: every color, type style, radius, shadow and motion curve as a token. Components read tokens, never
+   raw values (test/conventions.js fails a cubic-bezier outside this file). DESIGN.md says what each one is for.
+   Change the look here; keep app.config.ts backgroundColor and accentColor in step (the launch screen and the first
+   paint use them before this file loads). */
+:root {
+  color-scheme: dark;
+
+  /* ---- color: an ink night sky, one cool accent, one warm signal */
+  --color-background: #0d0f14;
+  --color-surface: #161922;
+  --color-surface-raised: #1e2230;
+  --color-surface-pressed: #262b3b;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-text: #eef0f6;
+  --color-text-muted: #9aa1b5;
+  --color-text-faint: #646b80;
+  --color-accent: #7c9cff;
+  --color-accent-strong: #5b7cf0;
+  --color-on-accent: #0b1020;
+  --color-warm: #ff8a65;
+  --color-danger: #ff5d6c;
+  --color-success: #4fd1a5;
+  --color-scrim: rgb(5 6 10 / 0.6);
+  accent-color: var(--color-accent);
+
+  /* ---- type: SF Pro on Apple devices (no font download), SF Pro Rounded for display */
+  --font-family-text: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-family-display: ui-rounded, -apple-system, system-ui, sans-serif;
+  --font-body: 400 17px/1.4 var(--font-family-text);
+  --font-callout: 400 15px/1.35 var(--font-family-text);
+  --font-caption: 500 12px/1.3 var(--font-family-text);
+  --font-headline: 600 17px/1.3 var(--font-family-text);
+  --font-title: 700 22px/1.2 var(--font-family-display);
+  --font-large-title: 800 34px/1.1 var(--font-family-display);
+
+  /* ---- shape */
+  --radius-small: 10px;
+  --radius-medium: 16px;
+  --radius-large: 24px;
+  --radius-sheet: 28px;
+  --shadow-raised: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 10px 30px -12px rgb(0 0 0 / 0.7);
+  --shadow-floating: 0 1px 0 rgb(255 255 255 / 0.1) inset, 0 18px 40px -10px rgb(0 0 0 / 0.75);
+
+  /* ---- spacing: a 4 px grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --page-gutter: var(--space-5);
+
+  /* ---- motion: kit/motion.ts reads these (EASE, DURATION) and fails fast if one is missing */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-screen: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-fast: 160ms;
+  --duration-base: 280ms;
+  --duration-slow: 460ms;
+  --duration-screen: 420ms;
+}
