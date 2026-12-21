@@ -3,13 +3,19 @@
 <script lang="ts">
   import type {Snippet} from 'svelte';
 
-  let {step, shortName, icon, page}: {step: number; shortName: string; icon: string; page: Snippet} = $props();
+  let {
+    step,
+    pressedStep,
+    shortName,
+    icon,
+    page,
+  }: {step: number; pressedStep: number; shortName: string; icon: string; page: Snippet} = $props();
 </script>
 
 <div class={['home', step >= 5 && 'shown', step === 5 && 'popping']}>
   <div class="grid">
     {#each {length: 11}, index (index)}<i></i>{/each}
-    <span class={['newIcon', step === 5 && 'hit']} data-target="5"><img src={icon} alt="" />{shortName}</span>
+    <span class={['newIcon', pressedStep === 5 && 'hit']} data-target="5"><img src={icon} alt="" />{shortName}</span>
   </div>
   <div class="dock">
     {#each {length: 4}, index (index)}<i></i>{/each}
@@ -94,7 +100,7 @@
   }
   .hit img {
     filter: brightness(0.7);
-    transition: filter 0.12s 1s;
+    transition: filter 0.12s;
   }
   @media (prefers-reduced-motion: reduce) {
     .popping .newIcon {

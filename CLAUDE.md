@@ -13,7 +13,7 @@ base-ios-web-app's own app is a small idea board that exercises every part of th
   makes) → `ui/screens/Home.svelte` (a 3D hero, the list), `IdeaScreen.svelte` (a pushed screen with a 2D sketch pad),
   `Playground.svelte` (an immersive 3D screen), sheets `AddIdeaSheet.svelte` (a field over the keyboard) and
   `SettingsSheet.svelte` (account, Add to Home Screen).
-- Deleting an idea from its own screen pops back with the removal in `alongside`, then offers Undo.
+- Deleting an idea from its own screen pops back with the removal in `alongside`.
 
 ## Starting a new app from the base
 

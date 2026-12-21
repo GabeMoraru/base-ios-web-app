@@ -1,7 +1,7 @@
 <!-- Settings: the account (when the backend is on), Add to Home Screen (in Safari), and about. -->
 <script lang="ts">
   import appConfig from '../../../app.config.ts';
-  import {account, signInWithGoogle, signOut} from '../../app/account.ts';
+  import {account, signInWithGoogle, signOut, signOutAnyway} from '../../app/account.ts';
   import {canAddToHomeScreen} from '../../kit/platform.ts';
   import {pulse, rise} from '../../kit/transitions.ts';
   import Icon from '../parts/Icon.svelte';
@@ -32,6 +32,15 @@
   {#if account.message}
     <p class="message" role="status" in:rise>{account.message}</p>
   {/if}
+  {#if account.signOutWouldLoseChanges}
+    <ul class="group" in:rise>
+      <li>
+        <button class="groupRow danger" id="signOutAnyway" disabled={account.busy} onclick={signOutAnyway}>
+          Sign out anyway
+        </button>
+      </li>
+    </ul>
+  {/if}
 {/if}
 
 {#if canAddToHomeScreen()}
@@ -47,7 +56,6 @@
 <p class="groupLabel">About</p>
 <ul class="group">
   <li class="groupRow">{appConfig.name}<span class="detail">{appConfig.description}</span></li>
-  <li class="groupRow">Motion<span class="detail">Follows Reduce Motion</span></li>
 </ul>
 
 <style>

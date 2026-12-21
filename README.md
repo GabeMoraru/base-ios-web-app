@@ -10,7 +10,7 @@ Fork it (GitHub "Use this template") and run `npm run create-app` to start a new
   fix, launch screens for every iPhone, an icon pipeline, offline launch, and reload onto a new deploy.
 - **Add to Home Screen guide**: a miniature iPhone acting out each tap with the app's own icon and name, offered once.
 - **Screens and sheets**, iOS style: a navigation stack with View Transitions and edge-swipe back, large titles that
-  move into a frosted bar, stacking bottom sheets you can flick away, toasts with Undo, haptics.
+  move into a frosted bar, stacking bottom sheets you can flick away, haptics.
 - **2D and 3D scenes**: a `Stage` that runs a canvas 2D or three.js scene, sizes it, pauses it, and frees it.
 - **Saves**: device saves per app, synced to a Google account when Firebase is configured (BACKEND.md).
 - **Guard rails**: layered imports, house rules, docs that can't go stale, and tests that crawl every tap.
@@ -31,7 +31,7 @@ npm run sync-base                # pull the base's latest kit, tests and CI into
 | Path                            | What                                                                        |
 | ------------------------------- | --------------------------------------------------------------------------- |
 | `app.config.ts`                 | the app's identity: name, slug, colors, Firebase config                     |
-| `src/main.ts`, `src/App.svelte` | entry and shell (the current screen, sheets, toast)                         |
+| `src/main.ts`, `src/App.svelte` | entry and shell (the current screen, sheets)                                |
 | `src/model/`                    | the app's rules, pure (Node-testable)                                       |
 | `src/app/`                      | state and the changes a tap makes                                           |
 | `src/ui/`                       | `screens/`, `sheets/`, `parts/`, `scenes/`                                  |

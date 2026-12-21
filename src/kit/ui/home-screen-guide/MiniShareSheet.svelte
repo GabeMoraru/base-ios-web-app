@@ -2,8 +2,14 @@
 <script lang="ts">
   import Glyph from './Glyph.svelte';
 
-  let {step, host, name, shortName, icon}: {step: number; host: string; name: string; shortName: string; icon: string} =
-    $props();
+  let {
+    step,
+    pressedStep,
+    host,
+    name,
+    shortName,
+    icon,
+  }: {step: number; pressedStep: number; host: string; name: string; shortName: string; icon: string} = $props();
 </script>
 
 <div class={['share', step === 2 && 'peek', step === 3 && 'full']}>
@@ -23,7 +29,7 @@
     <span><i><Glyph name="bookmark" /></i>Bookmarks</span>
     <span><i><Glyph name="glasses" /></i>Reading List</span>
     <span>
-      <i class={['more', step === 2 && 'hit', step >= 3 && 'open']} data-target="2"><Glyph name="more" /></i>
+      <i class={['more', pressedStep === 2 && 'hit', step >= 3 && 'open']} data-target="2"><Glyph name="more" /></i>
       {step >= 3 ? 'View Less' : 'View More'}
     </span>
   </div>
@@ -31,13 +37,13 @@
     <span><Glyph name="bookmark" />Add Bookmark to…</span>
     <span><Glyph name="star" />Add to Favorites</span>
     <span><Glyph name="page" />Find on Page</span>
-    <span class={[step === 3 && 'hit']} data-target="3"><Glyph name="add" />Add to Home Screen</span>
+    <span class={[pressedStep === 3 && 'hit']} data-target="3"><Glyph name="add" />Add to Home Screen</span>
   </div>
 </div>
 
 <div class={['add', step === 4 && 'full']}>
   <div class="addHead">
-    <span>Cancel</span><b>Add to Home Screen</b><span class={['addButton', step === 4 && 'hit']} data-target="4">
+    <span>Cancel</span><b>Add to Home Screen</b><span class={['addButton', pressedStep === 4 && 'hit']} data-target="4">
       Add
     </span>
   </div>
@@ -200,7 +206,7 @@
   }
   .hit {
     background: #ffffff33;
-    transition: background-color 0.12s 1s;
+    transition: background-color 0.12s;
   }
   .more.hit {
     background: #5d5c69;

@@ -1,6 +1,7 @@
 <!-- Add to Home Screen, shown not told: a looping miniature iOS 26 Safari that acts out each tap, then the app
-     opening from its new icon. Scene k shows the screen before tap k; the touch dot travels to the element marked
-     data-target={k} and presses it. The clip's clock runs in app time (kit/pace), so tests can freeze it or run it
+     opening from its new icon. Scene k shows the screen before tap k; once the miniature has settled, the touch dot
+     travels to the element marked data-target={k}, and only once it is there presses it (the dot's ring and the
+     target's highlight, `pressedStep`). The clip's clock runs in app time (kit/pace), so tests can freeze it or run it
      fast. The app's name and icon come from app.config.ts; `preview` draws the app's first screen in miniature
      (about 200×392 px), else a plain one from the theme. -->
 <script lang="ts">
@@ -26,8 +27,10 @@
   ];
   /** the scenes that end in a tap (the last one only shows the app open) */
   const TAPS = SCENES.length - 1;
-  // longer than a scene's entrance; the dot's press waits for it (.touch b)
+  // a scene's entrance (the sheets' slide, --duration-slow) is over by then; the dot aims once it has finished
   const SETTLE_MS = 450;
+  // the press: after the dot's travel (.touch, 0.48 s); it waits for the dot if the aim ran late
+  const PRESS_AT_MS = 1100;
   const ICON = './icons/icon-180.png';
   const HOST = location.host;
 
@@ -35,6 +38,9 @@
   let screen: HTMLElement;
   // the touch dot: where it is and whether it shows (it rests unseen once the app is open)
   let touch = $state({x: 0, y: 0, shown: false});
+  let touchElement: HTMLElement;
+  /** the scene whose tap is being pressed (its target lights up), -1 between presses */
+  let pressedStep = $state(-1);
 
   /** the center of `element` in `root`'s own (unscaled) coordinates */
   function centerWithin(element: HTMLElement, root: HTMLElement) {
@@ -50,11 +56,16 @@
     resumedAt = 0,
     timers: ReturnType<typeof setTimeout>[] = [];
   /** moves the dot to the scene's target once everything in the miniature has landed: measured mid-slide (a slow
-      phone, a busy page), the dot would press where the target was, not where it ends up */
+      phone, a busy page), the dot would press where the target was, not where it ends up. The dot's own motion is
+      not waited on: it is what moves next. */
   async function aim(scene: number) {
     const sliding = screen
       .getAnimations({subtree: true})
-      .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
+      .filter(
+        (animation) =>
+          animation.effect?.getComputedTiming().iterations !== Infinity &&
+          !touchElement.contains((animation.effect as KeyframeEffect | null)?.target ?? null),
+      );
     await Promise.allSettled(sliding.map((animation) => animation.finished));
     if (step !== scene || !screen.isConnected) return;
     const target = screen.querySelector<HTMLElement>(`[data-target="${scene}"]`);
@@ -62,11 +73,17 @@
       ? {...centerWithin(target, screen), shown: true}
       : {x: screen.offsetWidth / 2, y: screen.offsetHeight * 0.6, shown: false};
   }
+  /** presses the scene's target once the dot has arrived on it */
+  async function press(scene: number) {
+    await Promise.allSettled(touchElement.getAnimations().map((animation) => animation.finished));
+    if (step === scene && touch.shown) pressedStep = scene;
+  }
   function schedule() {
     resumedAt = performance.now();
     const scene = step;
     const events: [number, () => void][] = [
       [paced(SETTLE_MS), () => void aim(scene)],
+      ...(scene < TAPS ? [[paced(PRESS_AT_MS), () => void press(scene)] as [number, () => void]] : []),
       [paced(SCENES[scene].ms), () => show((scene + 1) % SCENES.length)],
     ];
     // a pause past the scene's end still moves on at once; only the earlier events are skipped
@@ -80,6 +97,7 @@
   }
   function show(scene: number) {
     stop();
+    pressedStep = -1;
     step = scene;
     sceneElapsedMs = 0;
     schedule();
@@ -115,10 +133,21 @@
   <div class="stage">
     <div class="phone" aria-hidden="true">
       <div class="screen" data-step={step} bind:this={screen}>
-        <MiniBrowser {step} host={HOST} {page} />
-        <MiniShareSheet {step} host={HOST} name={appConfig.name} shortName={appConfig.shortName} icon={ICON} />
-        <MiniHomeScreen {step} shortName={appConfig.shortName} icon={ICON} {page} />
-        <i class={['touch', touch.shown && 'shown']} style:translate="{touch.x}px {touch.y}px">
+        <MiniBrowser {step} {pressedStep} host={HOST} {page} />
+        <MiniShareSheet
+          {step}
+          {pressedStep}
+          host={HOST}
+          name={appConfig.name}
+          shortName={appConfig.shortName}
+          icon={ICON}
+        />
+        <MiniHomeScreen {step} {pressedStep} shortName={appConfig.shortName} icon={ICON} {page} />
+        <i
+          class={['touch', touch.shown && 'shown', pressedStep === step && 'pressing']}
+          style:translate="{touch.x}px {touch.y}px"
+          bind:this={touchElement}
+        >
           {#key step}<b></b>{/key}
         </i>
       </div>
@@ -238,7 +267,9 @@
     box-shadow:
       0 0 0 1px #0003,
       0 4px 12px #0007;
-    animation: press 0.4s var(--ease-out) 0.94s both;
+  }
+  .pressing b {
+    animation: press 0.4s var(--ease-out);
   }
   .touch b::after {
     content: '';
@@ -247,7 +278,9 @@
     border: 2px solid #fff;
     border-radius: 50%;
     opacity: 0;
-    animation: ring 0.5s var(--ease-out) 1.04s;
+  }
+  .pressing b::after {
+    animation: ring 0.5s var(--ease-out) 0.1s;
   }
   @keyframes press {
     40% {
@@ -304,10 +337,16 @@
     align-items: center;
     gap: 5px;
   }
+  /* room for two lines, so a long caption (a 12-letter name) never moves the clip when it wraps */
   .say {
     flex: 1;
+    min-height: 2lh;
     margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
     text-align: right;
+    text-wrap: balance;
     font: var(--font-headline);
   }
   .done {

@@ -67,7 +67,7 @@ export function animate(element: Element | null | undefined, frames: Keyframe[],
   return element.animate(frames, timingOf(options));
 }
 
-/** Brings an element in; under reduced motion it only fades in, briefly (screens, sheets, toasts, new rows). */
+/** Brings an element in; under reduced motion it only fades in, briefly (screens, sheets, new rows). */
 export function arrive(element: Element | null | undefined, frames: Keyframe[], options: Timing = DURATION.base) {
   if (!element) return undefined;
   if (reducedMotion.matches)
