@@ -1,8 +1,7 @@
 <!-- Renders the open sheets of kit/sheets.svelte.ts, the newest on top. A sheet given as a loader shows once its code
-     has loaded (a failed load drops it and says so). Mounted once, in App.svelte. -->
+     has loaded (a failed load says so in the sheet). Mounted once, in App.svelte. -->
 <script lang="ts">
   import {removeSheet, sheets, type OpenSheet} from '../sheets.svelte.ts';
-  import {toast} from '../toasts.svelte.ts';
   import {reloadForNewBuildHasStarted} from '../update.ts';
   import Sheet from './Sheet.svelte';
 
@@ -16,11 +15,12 @@
       .load()
       .then((loaded) => (entry.component = loaded.default))
       .catch((error: unknown) => {
-        removeSheet(entry.id);
         // a deploy removed this build's chunk: kit/update.ts is already reloading onto the new one
-        if (reloadForNewBuildHasStarted()) return;
+        if (reloadForNewBuildHasStarted()) return removeSheet(entry.id);
         console.error('A sheet failed to load', error);
-        toast(navigator.onLine ? 'That didn’t open. Try again.' : 'That needs a connection the first time.');
+        entry.loadFailure = navigator.onLine
+          ? 'This didn’t open. Close it and try again.'
+          : 'This needs a connection the first time it opens.';
       });
   }
   $effect(() => {
@@ -35,14 +35,25 @@
 />
 
 {#each sheets.open as entry, depth (entry.id)}
-  {#if entry.component}
+  {#if entry.component || entry.loadFailure}
     <Sheet
       title={entry.title}
       {depth}
       onclosed={() => removeSheet(entry.id)}
       registerClose={(close) => (entry.close = close)}
     >
-      <entry.component {...entry.props} close={() => entry.close()} />
+      {#if entry.component}
+        <entry.component {...entry.props} close={() => entry.close()} />
+      {:else}
+        <p class="loadFailure" role="alert">{entry.loadFailure}</p>
+      {/if}
     </Sheet>
   {/if}
 {/each}
+
+<style>
+  .loadFailure {
+    margin: 0 0 var(--space-4);
+    color: var(--color-text-muted);
+  }
+</style>

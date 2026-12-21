@@ -9,7 +9,6 @@ import {errorCode, reportUnlessConnectionError} from '../errors.ts';
 import {onPersistedChange, persistedDocuments} from '../persisted.svelte.ts';
 import {isHomeScreenApp} from '../platform.ts';
 import {forgetEverythingSaved, loadSaved, save, storageKey} from '../storage.ts';
-import {toast} from '../toasts.svelte.ts';
 import {addReloadGuard} from '../update.ts';
 import type {AuthUser, SyncBackend} from './backend.ts';
 
@@ -33,6 +32,8 @@ export const account = $state({
   busy: false,
   /** the last thing worth telling the user ('' for nothing) */
   message: '',
+  /** sign-out found changes the account hasn't received: Settings offers to sign out anyway (signOutAnyway) */
+  signOutWouldLoseChanges: false,
 });
 
 let backend: SyncBackend | null = null;
@@ -184,11 +185,15 @@ export async function signInWithGoogle() {
 /** Signs out and forgets this device's copy (the next person to sign in here never sees it). Asks first when changes
     haven't reached the account yet. */
 export const signOut = () => signOutOfAccount({evenIfUnsent: false});
+/** signs out even though some changes haven't reached the account: they are lost */
+export const signOutAnyway = () => signOutOfAccount({evenIfUnsent: true});
 
 async function signOutOfAccount({evenIfUnsent}: {evenIfUnsent: boolean}) {
   const sync = backend;
   if (!sync) return;
   account.busy = true;
+  account.signOutWouldLoseChanges = false;
+  account.message = '';
   try {
     if (!evenIfUnsent) {
       const sent = await Promise.race([
@@ -196,10 +201,8 @@ async function signOutOfAccount({evenIfUnsent}: {evenIfUnsent: boolean}) {
         new Promise<boolean>((done) => setTimeout(() => done(false), SIGN_OUT_SEND_WAIT_MS)),
       ]);
       if (!sent) {
-        toast('Some changes haven’t synced yet', {
-          actionLabel: 'Sign out',
-          onAction: () => void signOutOfAccount({evenIfUnsent: true}),
-        });
+        account.message = 'Some changes haven’t reached your account yet. Signing out now loses them.';
+        account.signOutWouldLoseChanges = true;
         return;
       }
     }

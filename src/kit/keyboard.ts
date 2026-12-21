@@ -1,6 +1,6 @@
-/* The on-screen keyboard. iOS lays it over the page without resizing the layout viewport, so a bottom sheet or toast
+/* The on-screen keyboard. iOS lays it over the page without resizing the layout viewport, so a bottom sheet
    (position: fixed; bottom: 0) would sit under it. This keeps --keyboard-inset (px) on <html> at the keyboard's height,
-   0 when it is down; bottom-anchored parts add it to their bottom (kit/ui/Sheet.svelte, kit/ui/ToastHost.svelte).
+   0 when it is down; bottom-anchored parts add it to their bottom (kit/ui/Sheet.svelte).
    Installed once by main.ts. */
 export function trackKeyboardInset() {
   const viewport = window.visualViewport;

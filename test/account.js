@@ -1,7 +1,7 @@
 // Run with Playwright. Sign-in and sync (src/kit/backend/cloud.svelte.ts) against the in-memory stand-in
 // (test/support/firebase.js): with no backend Settings offers no sign-in; signed in, a change reaches the account and a
-// second device; between copies the newer wins; a refused write keeps the change on the device; sign-out forgets the
-// device's copy.
+// second device; between copies the newer wins; a refused write keeps the change on the device; sign-out with unsent changes asks
+// first, then forgets the device's copy.
 import assert from 'node:assert/strict';
 import open, {launch, newPhonePage} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
@@ -78,10 +78,19 @@ try {
   );
   console.log('Passed a refused write stays on the device');
 
-  // ---- sign out: the device's copy and the account's cache go
-  await second.evaluate(() => (window.refuseWrites = false));
+  // ---- sign out: with changes the account hasn't received it says so and asks again; then the device's copy and the
+  // account's cache go
+  await second.evaluate(() => {
+    window.refuseWrites = false;
+    window.writesHang = true;
+  });
   await second.locator('#openSettings').click();
-  await Promise.all([second.waitForEvent('load'), second.locator('#signOut').click()]);
+  await second.locator('#signOut').click();
+  await second
+    .locator('#signOutAnyway')
+    .waitFor({timeout: 8000})
+    .catch(() => assert.fail('unsent changes: Settings offers to sign out anyway'));
+  await Promise.all([second.waitForEvent('load'), second.locator('#signOutAnyway').click()]);
   await second.waitForFunction(() => window.T);
   assert.deepEqual(await ideaTitles(second), [], 'signed out: the device forgot the account’s ideas');
   assert.equal(

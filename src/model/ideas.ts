@@ -45,18 +45,10 @@ export const toggleFavorite = (board: IdeaBoard, id: string) =>
 export const setNote = (board: IdeaBoard, id: string, note: string) =>
   updateIdea(board, id, (idea) => ({...idea, note: note.slice(0, IDEA_NOTE_MAX_LENGTH)}));
 
-/** the board without the idea, and where it was (to put it back: restoreIdea) */
-export function removeIdea(board: IdeaBoard, id: string): {board: IdeaBoard; removed: Idea; index: number} {
-  const index = board.ideas.findIndex((idea) => idea.id === id);
-  if (index < 0) throw new Error('No idea ' + id);
-  return {board: {ideas: board.ideas.filter((idea) => idea.id !== id)}, removed: board.ideas[index], index};
-}
-
-export function restoreIdea(board: IdeaBoard, idea: Idea, index: number): IdeaBoard {
-  if (findIdea(board, idea.id)) return board;
-  const ideas = [...board.ideas];
-  ideas.splice(Math.min(index, ideas.length), 0, idea);
-  return {ideas};
+/** the board without the idea */
+export function removeIdea(board: IdeaBoard, id: string): IdeaBoard {
+  if (!findIdea(board, id)) throw new Error('No idea ' + id);
+  return {ideas: board.ideas.filter((idea) => idea.id !== id)};
 }
 
 /** favorites first, then newest first */

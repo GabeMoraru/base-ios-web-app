@@ -19,6 +19,8 @@ export interface OpenSheet {
   component: SheetComponent<Record<string, unknown>> | null;
   load: SheetLoader<Record<string, unknown>> | null;
   props: Record<string, unknown>;
+  /** set by SheetHost when a loader's code could not arrive: the sheet says so instead of its content */
+  loadFailure?: string;
   /** set by SheetHost: plays the sheet's exit, then removes it */
   close: () => void;
   onClosed?: () => void;

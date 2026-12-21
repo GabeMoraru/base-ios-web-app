@@ -22,7 +22,7 @@ iPhone has none; use `:active`.
   tappable goes above `--top-clear` (`--safe-top` + `--status-bar-clearance`). Screens scroll under a frosted `TopBar`;
   an immersive screen gets a scrim instead (`Screen.svelte`).
 - Bottom: nothing tappable that stays put goes below `--bottom-clear` (the home indicator); scrolling content fades out
-  above it. Sheets and toasts also rise above the keyboard (`--keyboard-inset`, `keyboard.ts`).
+  above it. Sheets also rise above the keyboard (`--keyboard-inset`, `keyboard.ts`).
 - Height: screen-tall boxes use `var(--screen)`, never `vh`/`svh`/`dvh`, and `html`/`body` never clip: on the Home
   Screen WebKit can report a viewport short by the top inset and leave a dead strip at the foot (bug 301108; the fix is
   in `kit.css`).
@@ -33,7 +33,7 @@ iPhone has none; use `:active`.
 
 - `src/model/`: the app's rules. Pure functions over plain data (no runes, DOM, UI or SDKs); Node imports it directly
   (`test/model.js`), so erasable TypeScript only and `.ts` extensions in imports.
-- `src/app/`: state and the changes a tap makes (saves, toasts, haptics, navigation). Never imports `ui/`.
+- `src/app/`: state and the changes a tap makes (saves, haptics, navigation). Never imports `ui/`.
 - `src/ui/`: `screens/`, `sheets/` (opened only through `src/ui/sheets/index.ts`), `parts/`, `scenes/` (2D and 3D).
   Components render and wire events; a rule written in a component gets copied and drifts.
 - `src/kit/`: the same in every app, app-agnostic (never imports `app/`, `ui/` or `model/`; `app.config.ts` aside).
@@ -60,7 +60,7 @@ iPhone has none; use `:active`.
   reads the old key in its `normalize`; never rename a saved field. Never `localStorage` directly.
 - Time: anything the app waits on by itself uses `afterPaced`/`paced` (`pace.svelte.ts`) so tests can run it fast or
   hold it still (`pace.scale`); no bare `setTimeout` in `app/` or `ui/`.
-- Feedback: `toast(message, {actionLabel, onAction})` (`toasts.svelte.ts`); `haptic()` (`haptics.ts`, iOS 18+ switch
+- Feedback: no toasts; say things where they happened (a line in the sheet or screen). `haptic()` (`haptics.ts`, iOS 18+ switch
   trick, best effort) for toggles, deletes, snaps.
 - Offline and deploys: `public/sw.js` precaches the whole build (lazy chunks too) and launches offline. Users get the
   latest deploy whenever it costs them nothing (`update.ts`): at launch, on every return to the app, and while it sits

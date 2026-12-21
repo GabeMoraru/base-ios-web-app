@@ -7,7 +7,6 @@ import {
   newIdea,
   normalizeBoard,
   removeIdea,
-  restoreIdea,
   toggleFavorite,
 } from '../src/model/ideas.ts';
 
@@ -30,9 +29,11 @@ assert.deepEqual(
   'favorites first',
 );
 
-const {board: without, removed, index} = removeIdea(board, 'a');
-assert.equal(without.ideas.length, 1);
-assert.deepEqual(restoreIdea(without, removed, index), board, 'undo puts it back where it was');
+const without = removeIdea(board, 'a');
+assert.deepEqual(
+  without.ideas.map((idea) => idea.id),
+  ['b'],
+);
 assert.throws(() => removeIdea(without, 'a'), /No idea/);
 
 assert.deepEqual(normalizeBoard(null), EMPTY_BOARD, 'nothing saved: an empty board');

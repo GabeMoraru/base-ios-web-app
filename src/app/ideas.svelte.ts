@@ -2,7 +2,6 @@
    tap makes to it. Rules come from model/ideas.ts; components call these and render `board`. */
 import {haptic} from '../kit/haptics.ts';
 import {persisted} from '../kit/persisted.svelte.ts';
-import {toast} from '../kit/toasts.svelte.ts';
 import {
   addIdea,
   findIdea,
@@ -11,7 +10,6 @@ import {
   newIdea,
   normalizeBoard,
   removeIdea,
-  restoreIdea,
   setNote,
   toggleFavorite,
   type Idea,
@@ -39,17 +37,13 @@ export function saveIdeaNote(id: string, note: string) {
   board.value = setNote(board.value, id, note);
 }
 
-/** deletes the idea, goes back if its screen is showing, and offers Undo */
+/** deletes the idea, and goes back if its screen is showing */
 export function deleteIdea(id: string) {
-  const {board: without, removed, index} = removeIdea(board.value, id);
+  const without = removeIdea(board.value, id);
   const current = navigator.current;
   const remove = () => (board.value = without);
   // from its own screen: back to the list, the idea gone from it as the list slides in
   if (current.screen === 'idea' && current.ideaId === id) navigator.pop(remove);
   else remove();
   haptic();
-  toast(`Deleted “${removed.title}”`, {
-    actionLabel: 'Undo',
-    onAction: () => (board.value = restoreIdea(board.value, removed, index)),
-  });
 }

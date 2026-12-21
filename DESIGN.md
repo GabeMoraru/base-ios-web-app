@@ -37,4 +37,4 @@ A 4 px spacing grid (`--space-1` … `--space-8`); `--page-gutter` 20. Tap targe
 
 Buttons: `.button` (`.primary` for the one main action, `.danger`), `.barButton` (round glass, 44 px, in bars and sheet
 heads). Grouped lists: `.group`, `.groupRow`, `.groupLabel` (settings style). Fields: `.field`. Cards carry
-`--shadow-raised`; floating things (toasts) `--shadow-floating`.
+`--shadow-raised`.

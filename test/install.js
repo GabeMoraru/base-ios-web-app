@@ -1,7 +1,7 @@
 // Run with Playwright. The Add to Home Screen guide (kit/ui/HomeScreenGuide.svelte): a first visit in iPhone Safari
 // opens it by itself, once ever (a reload doesn't); Settings opens it again. It fits the smallest iPhone without
 // scrolling, acts out every tap (the touch dot lands on what each scene taps), and pauses. Opened from the Home Screen,
-// or in a desktop browser, it never shows, and Settings doesn't offer it.
+// or in a desktop browser, it never shows, and Settings doesn't offer it. A lazy sheet that fails to load says so.
 import assert from 'node:assert/strict';
 import open, {IPHONES, launch, newPhonePage, oneAtATime} from './support/app.js';
 
@@ -106,6 +106,17 @@ try {
     },
   );
   console.log('Passed Add to Home Screen guide: offered once in Safari, fits, acts out every tap, pauses');
+
+  // a lazy sheet whose code can't arrive (offline before it was ever cached) opens and says so (kit/ui/SheetHost)
+  const offline = await newPhonePage(browser);
+  await open(offline);
+  await offline.route(/HomeScreenGuideSheet.*\.js$/, (route) => route.abort());
+  await offline.evaluate(() => void T.openHomeScreenGuide());
+  await offline
+    .locator(GUIDE + ' .loadFailure')
+    .waitFor({timeout: 5000})
+    .catch(() => assert.fail('a sheet that fails to load says so in the sheet'));
+  console.log('Passed a sheet that fails to load says so');
 } finally {
   await browser.close();
 }
