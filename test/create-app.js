@@ -1,15 +1,27 @@
 // `npm run create-app` turns a copy of the base into a new app that still builds: run on a copy of this repo (its
 // current files, committed or not), it rewrites the identity (app.config.ts, theme.css, package.json, README.md,
-// PRODUCT.md), removes the starter, and the result typechecks and builds. Then `npm run sync-base --dry-run` from this
-// repo into the new app plans nothing app-owned. Run: node test/create-app.js
+// PRODUCT.md, CLAUDE.md), removes the starter and the base-only tooling, and the result typechecks, builds and passes
+// its own Node checks (docs, CI groups, model). Then `npm run sync-base` from this repo into the new app plans nothing
+// app-owned, never brings the base-only tooling back, and records the base commit. Run: node test/create-app.js
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {APP_OWNED_PATHS} from '../scripts/sync-base.js';
-import {STARTER_FILES} from '../scripts/create-app.js';
+import {APP_OWNED_PATHS, BASE_VERSION_FILE} from '../scripts/sync-base.js';
+import {BASE_ONLY_FILES, STARTER_FILES} from '../scripts/create-app.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const appRoot = mkdtempSync(join(tmpdir(), 'create-app-'));
@@ -20,7 +32,9 @@ try {
   for (const file of files) {
     if (!existsSync(join(root, file))) continue;
     mkdirSync(dirname(join(appRoot, file)), {recursive: true});
-    cpSync(join(root, file), join(appRoot, file));
+    // a symlink (AGENTS.md) stays one, as GitHub copies it
+    if (lstatSync(join(root, file)).isSymbolicLink()) symlinkSync(readlinkSync(join(root, file)), join(appRoot, file));
+    else cpSync(join(root, file), join(appRoot, file));
   }
   symlinkSync(join(root, 'node_modules'), join(appRoot, 'node_modules'), 'dir');
   if (!existsSync(join(appRoot, 'README.md'))) writeFileSync(join(appRoot, 'README.md'), '# Base\n');
@@ -89,15 +103,21 @@ try {
   assert.equal(packageJson.name, 'pocket-synth');
   assert.match(readFileSync(join(appRoot, 'README.md'), 'utf8'), /^# Pocket Synth's\n/);
   assert.match(readFileSync(join(appRoot, 'PRODUCT.md'), 'utf8'), /^# Pocket Synth's\n\nA synth in your pocket\./);
-  for (const file of STARTER_FILES) assert.ok(!existsSync(join(appRoot, file)), `${file} removed`);
+  for (const file of [...STARTER_FILES, ...BASE_ONLY_FILES])
+    assert.ok(!existsSync(join(appRoot, file)), `${file} removed`);
+  assert.equal(packageJson.scripts['create-app'], undefined, 'no create-app script');
+  const agentNotes = readFileSync(join(appRoot, 'CLAUDE.md'), 'utf8');
+  assert.match(agentNotes, /^## This app$/m);
+  assert.doesNotMatch(agentNotes, /the starter|Starting a new app/);
   console.log('Passed create-app rewrites the identity and removes the starter');
 
   // the new app compiles (svelte-check, then the production build) and its model test runs
   run('npx', ['svelte-check', '--tsconfig', './tsconfig.json', '--fail-on-warnings', '--output', 'machine']);
   run('npx', ['vite', 'build', '--logLevel', 'error', '--outDir', join(appRoot, 'dist')]);
   assert.match(readFileSync(join(appRoot, 'dist/manifest.webmanifest'), 'utf8'), /"short_name": "Synth"/);
-  run('node', ['test/model.js']);
-  console.log('Passed the new app typechecks and builds');
+  for (const check of ['test/model.js', 'test/docs.js', 'test/conventions.js']) run('node', [check]);
+  run('node', ['test/support/groups.js', 'quick']);
+  console.log('Passed the new app typechecks, builds and passes its Node checks');
 
   // a sync from the base touches only base-owned files
   const planned = run('node', ['scripts/sync-base.js', '--from', root, '--dry-run'])
@@ -110,6 +130,15 @@ try {
   assert.deepEqual(appOwned, [], 'sync-base plans no app-owned file');
   assert.equal(readFileSync(join(appRoot, 'app.config.ts'), 'utf8').includes('pocket-synth'), true, 'dry run');
   console.log(`Passed sync-base dry run (${planned.length} base files differ from the last commit)`);
+
+  // a real sync records the base commit and leaves the base-only tooling out
+  run('git', ['add', '--all']);
+  run('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', 'commit', '--quiet', '-m', 'Created']);
+  run('node', ['scripts/sync-base.js', '--from', root]);
+  const baseCommit = run('git', ['rev-parse', 'HEAD'], root).trim();
+  assert.equal(readFileSync(join(appRoot, BASE_VERSION_FILE), 'utf8').trim(), baseCommit);
+  for (const file of BASE_ONLY_FILES) assert.ok(!existsSync(join(appRoot, file)), `sync-base leaves out ${file}`);
+  console.log('Passed sync-base records the base commit');
 } finally {
   rmSync(appRoot, {recursive: true, force: true});
 }

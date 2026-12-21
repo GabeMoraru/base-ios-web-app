@@ -3,7 +3,9 @@
 //     --description "A synth in your pocket." [--background #0b0b10] [--accent #ff8a65] [--keep-starter] [--skip-assets]
 // - app.config.ts: name, shortName, slug (= the GitHub repository and Pages path), description, colors
 // - src/styles/theme.css: --color-background and --color-accent follow the colors
-// - package.json name and description, README.md's title, a fresh PRODUCT.md to fill in
+// - package.json name and description, README.md's title, a fresh PRODUCT.md to fill in; CLAUDE.md loses the steps
+//   for starting an app (and, with the starter, its notes on the starter)
+// - the base-only tooling goes: this script, test/create-app.js and the create-app npm script (BASE_ONLY_FILES)
 // - unless --keep-starter: the starter's idea board goes (its model, state, screens, sheet, tests); the home screen
 //   becomes a blank one that links to the Playground (3D) and Settings. src/ui/scenes/ stays as examples.
 // - the icons and launch screens are rendered again for the new name and colors (npm run assets), unless --skip-assets
@@ -13,6 +15,10 @@ import {execFileSync} from 'node:child_process';
 import {existsSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {BASE_REPOSITORY} from './sync-base.js';
+
+/** the base's own tooling, never part of an app (sync-base does not bring them back) */
+export const BASE_ONLY_FILES = ['scripts/create-app.js', 'test/create-app.js'];
 
 /** the starter's idea board: removed unless --keep-starter */
 export const STARTER_FILES = [
@@ -110,11 +116,32 @@ function rewriteIdentity(root, options) {
   const packageJson = JSON.parse(readFileSync(packagePath, 'utf8'));
   packageJson.name = options.slug;
   packageJson.description = `${options.name}: ${options.description}`;
+  delete packageJson.scripts['create-app'];
   writeFileSync(packagePath, JSON.stringify(packageJson, null, 2) + '\n');
 
   replaceOnce(root, 'README.md', /^# .*$/m, `# ${options.name}`);
+  replaceOnce(
+    root,
+    'README.md',
+    /^Fork it \(GitHub "Use this template"\) and run `npm run create-app` to start a new app\. /m,
+    `Made from [base-ios-web-app](${BASE_REPOSITORY}); \`npm run sync-base\` pulls its updates. `,
+  );
+  replaceOnce(root, 'README.md', /^npm run create-app .*\n/m, '');
+  replaceOnce(root, 'README.md', /(shell plugin, assets, )create-app, /, '$1');
+  replaceOnce(root, 'CLAUDE.md', /\n## Starting a new app from the base\n[\s\S]*$/, '');
   writeFileSync(join(root, 'PRODUCT.md'), productTemplate(options));
 }
+
+function removeBaseOnlyTooling(root) {
+  for (const file of BASE_ONLY_FILES) rmSync(join(root, file), {force: true});
+  replaceOnce(root, 'test/support/groups.js', /, 'test\/create-app\.js'/, '');
+}
+
+const APP_NOTES = `## This app
+
+TODO: what it is in two lines, its screens and where their code lives (\`src/model/\` → \`src/app/\` → \`src/ui/\`), and
+each exception to the base's rules with its reason. Keep it current as the app grows.
+`;
 
 const productTemplate = ({name, description}) => `# ${name}
 
@@ -247,6 +274,7 @@ function removeStarter(root) {
     rmSync(join(root, file));
   }
   writeFileSync(join(root, 'src/ui/screens/Home.svelte'), BLANK_HOME);
+  replaceOnce(root, 'CLAUDE.md', /^## This app: the starter\n[\s\S]*$/m, APP_NOTES);
   replaceOnce(root, 'src/App.svelte', /^ {2}import IdeaScreen from '\.\/ui\/screens\/IdeaScreen\.svelte';\n/m, '');
   replaceOnce(root, 'src/App.svelte', /^\{:else if route\.screen === 'idea'\}\n.*\n/m, '');
   replaceOnce(
@@ -257,11 +285,13 @@ function removeStarter(root) {
   );
   replaceOnce(root, 'src/ui/sheets/index.ts', /^import AddIdeaSheet from '\.\/AddIdeaSheet\.svelte';\n/m, '');
   replaceOnce(root, 'src/ui/sheets/index.ts', /^export const openAddIdea = .*\n/m, '');
-  replaceOnce(root, 'test/support/groups.js', /'test\/account\.js', /, '');
+  replaceOnce(root, 'test/support/groups.js', /, 'test\/account\.js'/, '');
   // the guide's miniature of the starter's home: the kit's default miniature (icon and name) until the app draws its own
   writeFileSync(join(root, 'src/ui/sheets/HomeScreenGuideSheet.svelte'), DEFAULT_GUIDE_SHEET);
   writeFileSync(join(root, 'test/support/scenes.js'), BLANK_SCENES);
   writeFileSync(join(root, 'test/model.js'), MODEL_TEST);
+  // the model layer stays in the tree (the docs name it) until the app writes its first rule
+  writeFileSync(join(root, 'src/model/.gitkeep'), '');
 }
 
 /** files under `folder` that still name the starter after its removal */
@@ -279,6 +309,7 @@ export function createApp(options) {
   const root = resolve(options.root ?? process.cwd());
   if (!existsSync(join(root, 'app.config.ts'))) throw new Error(`create-app: no app.config.ts in ${root}`);
   rewriteIdentity(root, options);
+  removeBaseOnlyTooling(root);
   if (!options.keepStarter) {
     removeStarter(root);
     // app code naming the starter would not compile: stop
@@ -292,7 +323,11 @@ export function createApp(options) {
     if (testLeftovers.length)
       console.warn(`These tests still name the removed starter; adapt them:\n  ${testLeftovers.join('\n  ')}`);
   }
-  execFileSync('npx', ['prettier', '--write', '--log-level', 'warn', 'app.config.ts', 'src', 'test'], {cwd: root});
+  execFileSync(
+    'npx',
+    ['prettier', '--write', '--log-level', 'warn', 'app.config.ts', 'src', 'test', 'CLAUDE.md', 'README.md'],
+    {cwd: root},
+  );
   if (!options.skipAssets && existsSync(join(root, 'scripts/assets.js')))
     execFileSync('node', ['scripts/assets.js'], {cwd: root, stdio: 'inherit'});
   return root;
@@ -314,5 +349,5 @@ ${options.name} is set up. Next:
   5. GitHub: \`gh repo create ${options.slug} --public --source . --push\`
      Pages: \`gh api -X POST repos/OWNER/${options.slug}/pages -f build_type=workflow\`
      (the app publishes at https://OWNER.github.io/${options.slug}/ after each merge to main).
-  6. Sign-in and sync, if the app needs them: the enable-backend skill.`);
+  6. Sign-in and sync, if the app needs them: BACKEND.md.`);
 }

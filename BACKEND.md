@@ -28,10 +28,10 @@ truly relational (joins, SQL queries, reports across users); then replace `src/k
    Safari blocks the third-party storage a redirect through `<project>.firebaseapp.com` needs. The sign-in helper must
    be served from the app's own site at `/__/auth/` on the domain root, and `authDomain` must be that site. A GitHub
    Pages project site (`<user>.github.io/<repo>/`) cannot serve the domain root, so pick one:
-   - **A custom domain on GitHub Pages (recommended; as forma does).** Buy one (Porkbun), point it at GitHub Pages
-     (Settings › Pages › Custom domain; add `public/CNAME`), set `authDomain` to it, copy the helper from
-     `https://<project>.firebaseapp.com/__/auth/handler` (and "handler.js", `iframe`, "iframe.js", "experiments.js",
-     "/**/firebase/init.json") into "public/**/auth/" and "public/__/firebase/", and add
+   - **A custom domain on GitHub Pages (recommended).** Buy one (Porkbun), point it at GitHub Pages (Settings › Pages ›
+     Custom domain; add `public/CNAME`), set `authDomain` to it, copy the helper's files
+     from `https://<project>.firebaseapp.com/__/auth/<file>` (`handler, handler.js, iframe, iframe.js, experiments.js`)
+     and `https://<project>.firebaseapp.com/__/firebase/init.json` to the same paths under `public/`, and add
      `https://<domain>/__/auth/handler` to the OAuth client's Authorized redirect URIs (Google Cloud console ›
      APIs & Services › Credentials). The service worker never caches `/__/`. Refresh the helper if sign-in breaks after
      a Firebase SDK update.
@@ -48,4 +48,5 @@ truly relational (joins, SQL queries, reports across users); then replace `src/k
   (`eslint.config.js` enforces both).
 - A connection failure is quiet and retried; a refused write keeps the change on the device and says so once.
 - Sign-out asks first if changes have not reached the account, then forgets the device's copy and Firestore's cache.
-- Tests use the in-memory stand-in `test/support/firebase.js` (`test/account.js`); never a real project.
+- Tests use the in-memory stand-in `test/support/firebase.js`, never a real project; the base's account test
+  (test/account.js in base-ios-web-app) is the one to copy when an app turns sync on.

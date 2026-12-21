@@ -20,6 +20,7 @@ base-ios-web-app's own app is a small idea board that exercises every part of th
 1. On GitHub: "Use this template" on base-ios-web-app (or `gh repo create <name> --template GabeMoraru/base-ios-web-app
 --public --clone`), then `npm ci && npm run test:install`.
 2. `npm run create-app -- --name "…" --short-name "…" --slug <repository name> --description "…"` (colors optional):
-   rewrites `app.config.ts`, the theme's two brand colors, PRODUCT.md, and removes the starter (`--keep-starter` keeps it).
+   rewrites `app.config.ts`, the theme's two brand colors, PRODUCT.md, this file's app notes, and removes the starter
+   (`--keep-starter` keeps it) and the base-only tooling (itself and its test; `BASE_ONLY_FILES`).
 3. Draw `brand/icon.svg`, `npm run assets`. Fill PRODUCT.md and DESIGN.md with the owner before building screens.
 4. Enable Pages: `gh api -X POST repos/<owner>/<repo>/pages -f build_type=workflow`. Then work in PRs (auto-merge).
