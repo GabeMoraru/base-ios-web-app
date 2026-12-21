@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import open, {launch, newPhonePage} from './support/app.js';
 import {showScene} from './support/scenes.js';
 
+// never just `canvas`: the starter's Home has one too, still there until the screen changes
+const PLAYGROUND_CANVAS = '[data-screen=playground] canvas[data-ready]';
 const framesOf = (page) => page.evaluate(() => document.querySelector('canvas')?.framesDrawn ?? 0);
 /** waits until more than `count` frames are drawn (a software-rendered scene can be slow on a busy machine) */
 const framesPass = (page, count, what) =>
@@ -19,7 +21,7 @@ try {
   page.on('console', (message) => message.type() === 'warning' && warnings.push(message.text()));
   await open(page);
   await page.evaluate(showScene, 'playground');
-  await page.waitForSelector('canvas[data-ready]');
+  await page.waitForSelector(PLAYGROUND_CANVAS);
   const startFrames = await framesOf(page);
   await framesPass(page, startFrames + 1, 'the orb animates');
 
@@ -69,7 +71,7 @@ try {
     await page.evaluate(showScene, 'home');
     await page.locator('[data-screen=playground]').waitFor({state: 'detached'});
     await page.evaluate(showScene, 'playground');
-    await page.waitForSelector('[data-screen=playground] canvas[data-ready]');
+    await page.waitForSelector(PLAYGROUND_CANVAS);
   }
   await page
     .waitForFunction(
@@ -96,7 +98,7 @@ try {
   const still = await newPhonePage(browser, {reducedMotion: 'reduce'});
   await open(still);
   await still.evaluate(showScene, 'playground');
-  await still.waitForSelector('canvas[data-ready]');
+  await still.waitForSelector(PLAYGROUND_CANVAS);
   await still.waitForTimeout(300);
   const stillFrames = await framesOf(still);
   await still.waitForTimeout(400);
