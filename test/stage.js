@@ -1,6 +1,6 @@
 // Run with Playwright. Scenes on a Stage (kit/stage/Stage.svelte): the 3D orb starts and draws; its frames stop while
 // the page is hidden and come back after; under reduced motion it draws only when asked (no endless loop); leaving its
-// screen and coming back many times leaks no WebGL contexts; and with no WebGL the stage shows its fallback.
+// screen frees its WebGL context (no more live than canvases shown); and with no WebGL the stage shows its fallback.
 import assert from 'node:assert/strict';
 import open, {launch, newPhonePage} from './support/app.js';
 import {showScene} from './support/scenes.js';
@@ -9,6 +9,7 @@ const framesOf = (page) => page.evaluate(() => document.querySelector('canvas')?
 const browser = await launch();
 try {
   const page = await newPhonePage(browser);
+
   const warnings = [];
   page.on('console', (message) => message.type() === 'warning' && warnings.push(message.text()));
   await open(page);
@@ -43,12 +44,41 @@ try {
   assert.ok((await framesOf(page)) > coveredFrames, 'frames come back when the sheet closes');
   console.log('Passed stage: animates, sleeps while hidden or under a sheet');
 
-  // in and out of the playground: each scene is disposed with its screen
-  // Chromium keeps 16 live contexts: a leak past that warns "too many active WebGL contexts"
-  for (let round = 0; round < 20; round++) {
+  // in and out of the playground: each scene is disposed with its screen, its context freed. Counted from here on:
+  // every WebGL context the page holds or makes, and how many were freed (lost). Patched only now: patched from the
+  // first load (an init script), the frame checks above failed on a loaded machine, though not why
+  await page.evaluate(() => {
+    window.webglContexts = {created: 0, lost: 0};
+    const count = (canvas) => {
+      canvas.webglCounted = true;
+      window.webglContexts.created++;
+      canvas.addEventListener('webglcontextlost', () => window.webglContexts.lost++);
+    };
+    document.querySelectorAll('canvas').forEach(count);
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+      const context = getContext.call(this, kind, ...rest);
+      if (/webgl/.test(kind) && context && !this.webglCounted) count(this);
+      return context;
+    };
+  });
+  for (let round = 0; round < 4; round++) {
     await page.evaluate(showScene, round % 2 ? 'home' : 'playground');
     await page.waitForSelector('canvas[data-ready]');
   }
+  await page
+    .waitForFunction(
+      () => window.webglContexts.created - window.webglContexts.lost <= document.querySelectorAll('canvas').length,
+      null,
+      {timeout: 5000},
+    )
+    .catch(async () =>
+      assert.fail(
+        `WebGL contexts leak: ${JSON.stringify(await page.evaluate(() => window.webglContexts))} live past ` +
+          'the canvases shown',
+      ),
+    );
+  assert.ok((await page.evaluate(() => window.webglContexts.created)) >= 5, 'every round made a scene');
   assert.deepEqual(
     warnings.filter((text) => /context lost|too many active|CONTEXT_LOST/i.test(text)),
     [],

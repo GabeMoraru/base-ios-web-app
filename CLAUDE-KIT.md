@@ -132,9 +132,11 @@ per screen beats several competing ones, and it must hold 60 fps on an iPhone wi
 but the crawlers; `node test/x.js` one (`CRAWL_SHARD=1/2` for half a crawl). Playwright files open the test build
 (`vite build --mode test`, built once by `test/support/setup.js`) with `newPhonePage` and `open()` from
 `test/support/app.js` (animations 10× fast; `setAnimationSpeed(page, 1)` where motion is measured) and reach every
-module's exports through `window.T` (`T.navigator`, `T.pace`). Wait on what the page shows, not a fixed time. A new test
-file goes in a group in `test/support/groups.js` (one in none fails CI); keep the jobs' times even.
-`test/docs.js` fails when a doc names a file or identifier that no longer exists: changing a path, name or rule
+module's exports through `window.T` (`T.navigator`, `T.pace`). A suite that never looks at a 3D scene launches with
+`launch({webgl: false})` (stages show their fallback; much lighter on CI). Sign-in and sync run against
+`test/support/firebase.js`, an in-memory Firebase with failure switches (refused or hanging writes, a slow server, a
+failing popup or sign-out). Wait on what the page shows, not a fixed time. A new test file goes in a group in
+`test/support/groups.js` (one in none fails CI); keep the jobs' times even. `test/docs.js` fails when a doc names a file or identifier that no longer exists: changing a path, name or rule
 documented here, in CLAUDE.md or README, fix the doc in the same change.
 
 ## Workflow

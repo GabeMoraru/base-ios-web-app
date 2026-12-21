@@ -41,14 +41,14 @@ jobs:
       # every job finishes: one run shows every failure, so a fix needs one push, not several
       fail-fast: false
       matrix:
-        job: [1, 2, 3, 4, 5, 6]
+        job: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/node
       - uses: ./.github/actions/playwright
       - run: |
-          files=$(node test/support/groups.js ${{ matrix.job }}/6)
-          export CRAWL_SHARD=$(node test/support/groups.js shard ${{ matrix.job }}/6)
+          files=$(node test/support/groups.js ${{ matrix.job }}/7)
+          export CRAWL_SHARD=$(node test/support/groups.js shard ${{ matrix.job }}/7)
           node --test --test-global-setup=test/support/setup.js --test-concurrency=3 $files
         env:
           CRAWL_PAGES: 3
