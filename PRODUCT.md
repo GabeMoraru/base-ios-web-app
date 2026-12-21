@@ -4,7 +4,7 @@
 
 ## Platform
 
-web, used on iPhone from a Safari Add to Home Screen icon (standalone). Desktop browsers work but are out of scope.
+web, used on iPhone from a Safari Add to Home Screen icon (standalone) first; on desktop as a centered phone-width column.
 
 ## Stack
 
@@ -23,7 +23,7 @@ behavior, motion, layout rules, tests and deploy pipeline already right, and spe
 
 ## Product Principles
 
-- Feels native: iPhone gestures, safe areas, haptics, sheets, no web-page tells (no hover, no zoom, no text selection).
+- Feels native: iPhone gestures, safe areas, haptics, sheets, no web-page tells (no stuck hover, no zoom, no text selection).
 - Every interaction animates, and reduced motion is respected; tests enforce both.
 - Fast on a phone: a small first bundle, lazy 3D and backend, frames only while something moves.
 - Open-ended: the kit gives screens, sheets and a stage; an app may be a list, a game or a full-screen 3D world.

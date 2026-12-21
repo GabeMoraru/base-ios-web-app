@@ -12,8 +12,13 @@ Vite, three.js for 3D, Firebase for optional sign-in and sync. Node 24. Name thi
 Every app runs from Safari's Add to Home Screen icon (standalone, offline-capable) on an iPhone. Design, test and fix for
 that first: the SE (375×667), the base model (393×852), the Pro (402×874) and the Pro Max (440×956) (`IPHONES` in
 `test/support/app.js`). Keep taps and motion at 60 fps on a phone GPU and battery: small first bundle, heavy code lazy
-(three.js loads with the first 3D scene, Firebase with sign-in). Desktop works but is out of scope. No hover styles: an
-iPhone has none; use `:active`.
+(three.js loads with the first 3D scene, Firebase with sign-in). Press states use `:active`; `:hover` only inside
+`@media (hover: hover)`, which an iPhone never matches (a tap would leave it stuck).
+
+Desktop second: a window wider and taller than any iPhone (`DESKTOP` in `test/support/app.js`) shows the app as a
+centered column `--app-column-width` wide, the phone layout unchanged inside; fixed parts keep to it with
+`--app-inline-inset` (`kit.css`). Escape closes the top sheet, else goes back; a mouse gets hover. `mobile.js` checks
+the column like a phone.
 
 ## The screen's edges
 

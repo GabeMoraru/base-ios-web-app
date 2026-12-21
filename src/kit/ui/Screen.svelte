@@ -1,12 +1,14 @@
 <!-- One full screen: it scrolls its own content under a TopBar (kit/ui/TopBar.svelte) and keeps clear of the status
      bar and the home indicator. With `largeTitle`, the title sits big at the top of the content and moves into the bar
-     as it scrolls away, iOS style. `onback` shows the back button and lets a swipe from the left edge go back.
+     as it scrolls away, iOS style. `onback` shows the back button and lets a swipe from the left edge (or Escape, on a
+     keyboard, with no sheet open) go back.
      `immersive`: no bar and no padding (a full-bleed 3D or game screen); a scrim keeps the status bar readable.
      Both edges: nothing readable or tappable under the status bar's blur (--top-clear) or the home indicator
      (--bottom-clear); content scrolls under a frosted top bar and fades out at the foot. test/mobile.js checks. -->
 <script lang="ts">
   import type {Snippet} from 'svelte';
   import {draggable} from '../gesture.ts';
+  import {anySheetOpen} from '../sheets.svelte.ts';
   import TopBar from './TopBar.svelte';
 
   let {
@@ -64,6 +66,12 @@
     },
   });
 </script>
+
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === 'Escape' && onback && !anySheetOpen() && !event.defaultPrevented) onback();
+  }}
+/>
 
 <section
   class={['screen', immersive && 'immersive']}

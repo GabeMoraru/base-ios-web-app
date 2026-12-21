@@ -151,8 +151,8 @@ ${description}
 
 ## Platform
 
-Web, used on iPhone from Safari's Add to Home Screen icon (standalone, offline-capable). Desktop works but is out of
-scope.
+Web, used on iPhone from Safari's Add to Home Screen icon (standalone, offline-capable) first; on desktop as a centered
+phone-width column.
 
 ## Users
 

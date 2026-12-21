@@ -14,6 +14,19 @@ const sources = filesUnder('src').map((path) => ({path, text: readFileSync(join(
 /** the <style> of a component, or a whole stylesheet */
 const stylesOf = ({path, text}) =>
   path.endsWith('.css') ? text : (text.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '');
+/** styles without their @media (hover: hover) blocks: a mouse's hover styles, which an iPhone never matches */
+function withoutHoverOnlyBlocks(styles) {
+  for (;;) {
+    const start = styles.search(/@media\s*\(hover:\s*hover\)[^{]*\{/);
+    if (start < 0) return styles;
+    let depth = 0,
+      end = styles.indexOf('{', start);
+    for (; end < styles.length; end++)
+      if (styles[end] === '{') depth++;
+      else if (styles[end] === '}' && --depth === 0) break;
+    styles = styles.slice(0, start) + styles.slice(end + 1);
+  }
+}
 /** source without comments, so a rule may be named in a comment */
 const codeOf = (text) =>
   text
@@ -23,8 +36,8 @@ const codeOf = (text) =>
 
 const RULES = [
   {
-    what: 'no :hover styles (an iPhone has no hover; a tap leaves it stuck): use :active',
-    find: (file) => /:hover\b/.test(stylesOf(file)),
+    what: 'no :hover outside @media (hover: hover) (an iPhone has no hover; a tap leaves it stuck): use :active',
+    find: (file) => /:hover\b/.test(withoutHoverOnlyBlocks(codeOf(stylesOf(file)))),
   },
   {
     what: 'screen-tall sizes use var(--screen), never vh/svh/dvh (WebKit bug 301108, kit/styles/kit.css)',

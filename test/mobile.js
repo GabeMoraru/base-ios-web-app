@@ -3,8 +3,9 @@
 // to grow (the Home Screen's fix for WebKit bug 301108, kit/styles/kit.css); every control is on screen, unclipped and
 // at least 44 px to tap; and nothing tappable that stays put sits under the status bar's blur (--top-clear) or the home
 // indicator (--bottom-clear). Content that scrolls may pass under both edges: that is what the frost and fade are for.
+// In a desktop window (DESKTOP) the same holds inside the centered column, and nothing reaches outside it.
 import assert from 'node:assert/strict';
-import open, {IPHONES, launch, newPhonePage, waitForStillness, oneAtATime} from './support/app.js';
+import open, {DESKTOP, IPHONES, launch, newPhonePage, waitForStillness, oneAtATime} from './support/app.js';
 import {SCENES, showScene} from './support/scenes.js';
 
 const STATUS_BAR_CLEARANCE_PX = 20;
@@ -13,7 +14,7 @@ const HOME_INDICATOR_MIN_CLEARANCE_PX = 12;
 const browser = await launch();
 try {
   const problems = [];
-  await oneAtATime(Object.entries(IPHONES), async ([phoneName, phone]) => {
+  await oneAtATime(Object.entries({...IPHONES, desktop: DESKTOP}), async ([phoneName, phone]) => {
     const page = await newPhonePage(browser, {phone});
     await open(page);
     for (const scene of SCENES) {
@@ -36,6 +37,10 @@ try {
           const screen = document.querySelector('[data-screen]')?.getBoundingClientRect();
           if (!screen || Math.abs(screen.height - height) > 1) out.push('the screen is not one screen tall');
           const sheetOpen = document.querySelector('[role=dialog]');
+          // a desktop window: the app is a centered column, and everything tappable stays inside it
+          const column = document.body.getBoundingClientRect();
+          if (phone.desktop && (column.width > 480.5 || Math.abs(column.left - (width - column.right)) > 1))
+            out.push(`the app is not a centered column (${Math.round(column.left)}–${Math.round(column.right)})`);
           // inside something that scrolls: it may pass under the edges
           const scrolls = (el) => {
             for (let node = el.parentElement; node; node = node.parentElement) {
@@ -52,6 +57,8 @@ try {
               (el.id ? '#' + el.id : el.getAttribute('aria-label') || el.textContent.trim().slice(0, 24)) || el.tagName;
             const scrolling = scrolls(el);
             if (r.left < -0.5 || r.right > width + 0.5) out.push(`${name} is off screen sideways`);
+            if (phone.desktop && (r.left < column.left - 0.5 || r.right > column.right + 0.5))
+              out.push(`${name} is outside the app's column`);
             if (!scrolling && (r.top < -0.5 || r.bottom > height + 0.5)) out.push(`${name} is off screen`);
             if (Math.min(r.width, r.height) < 43.5)
               out.push(`${name} is too small to tap (${Math.round(r.width)}×${Math.round(r.height)})`);
@@ -71,7 +78,7 @@ try {
     await page.context().close();
   });
   assert.deepEqual(problems, [], problems.length + ' layout problems');
-  console.log(`Passed mobile: ${SCENES.length} scenes fit ${Object.keys(IPHONES).join(', ')}`);
+  console.log(`Passed mobile: ${SCENES.length} scenes fit ${Object.keys(IPHONES).join(', ')} and a desktop window`);
 } finally {
   await browser.close();
 }

@@ -31,6 +31,16 @@
 .button.primary:active {
   background: var(--color-accent-strong);
 }
+/* a mouse or trackpad (desktop): hover shows what a click presses; an iPhone has no hover and never sees it */
+@media (hover: hover) {
+  .button:hover,
+  button.groupRow:hover {
+    background: var(--color-surface-pressed);
+  }
+  .button.primary:hover {
+    background: var(--color-accent-strong);
+  }
+}
 .button.danger {
   color: var(--color-danger);
 }
