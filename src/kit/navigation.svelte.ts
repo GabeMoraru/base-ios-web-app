@@ -35,8 +35,8 @@ export function createNavigator<AppRoute extends Route>(home: AppRoute) {
       return state.stack.length;
     },
     /** `alongside`: a state change that belongs to the same moment (it lands in the new screen, not the old one) */
-    push(route: AppRoute, alongside?: () => void) {
-      viewTransition('push', () => {
+    push(route: AppRoute, alongside?: () => void): ViewTransition | undefined {
+      return viewTransition('push', () => {
         state.stack.push(route);
         alongside?.();
       });

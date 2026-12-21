@@ -145,6 +145,7 @@ for (const [needle, why] of [
   ['<!-- app-shell -->', 'the marker scripts/app-shell.js fills (title, launch screens)'],
 ])
   check(html.includes(needle), `index.html lost ${needle} (${why})`);
+check(!/maximum-scale|user-scalable/.test(html), 'index.html stops pinch zoom (WCAG 1.4.4)');
 
 assert.deepEqual(problems, [], problems.length + ' app icon or shell problems');
 console.log(`Passed assets: ${ICON_OUTPUTS.length} icons, ${IPHONE_SCREENS.length} launch screens, shell tags`);

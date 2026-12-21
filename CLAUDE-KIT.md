@@ -31,8 +31,9 @@ the column like a phone.
 - Height: screen-tall boxes use `var(--screen)`, never `vh`/`svh`/`dvh`, and `html`/`body` never clip: on the Home
   Screen WebKit can report a viewport short by the top inset and leave a dead strip at the foot (bug 301108; the fix is
   in `kit.css`).
-- Tests: `mobile.js` fails a control under either edge, under 44 px, off screen or clipped, and a page that scrolls
-  sideways or clips its root. In Chromium the insets are stand-ins set by `newPhonePage`.
+- Zoom: pinch zoom stays on, so every field's text is 16 px or more (iOS zooms into a smaller one and stays there).
+- Tests: `mobile.js` fails a control under either edge, under 44 px, off screen or clipped, a field under 16 px, and a
+  page that scrolls sideways or clips its root. In Chromium the insets are stand-ins set by `newPhonePage`.
 
 ## Layers
 
@@ -48,7 +49,7 @@ the column like a phone.
   the house rules ESLint can't see. Files stay under 400 lines (ESLint `max-lines`): split a part out.
 - Identity: `app.config.ts` (name, slug, colors, Firebase config) feeds the page head, manifest, launch screens, icons,
   storage keys and the service worker's cache (`scripts/app-shell.js`). Look: `src/styles/theme.css` tokens only;
-  components never write a raw color or curve. Shared component looks: `src/styles/components.css`.
+  components never write a raw color, curve, font size or radius. Shared component looks: `src/styles/components.css`.
 
 ## The kit
 
@@ -58,7 +59,8 @@ the column like a phone.
   screen with `largeTitle` that moves into the bar, `onback` (also a swipe from the left edge: Home Screen apps have no
   browser back), or `immersive` for full-bleed 3D.
 - Sheets: `openSheet(title, Component, props)` (`sheets.svelte.ts`), or a loader `() => import(...)` for a heavy sheet.
-  A sheet component gets `close` (`SheetProps`). They stack; close by button, dim, Escape or a flick down.
+  A sheet component gets `close` (`SheetProps`). They stack; close by button, dim, Escape or a flick down. An open sheet
+  holds the focus (its title, or a field that focuses itself), the page behind is inert, and closing gives focus back.
 - Saves: `persisted(name, version, normalize)` (`persisted.svelte.ts`): a deep `$state` saved on every change under
   `<slug>.<name>.v<version>`, synced to the account when signed in (newest copy wins). `normalize` never throws: it
   turns any saved value (older shape, another device's, garbage) into a valid one. A new shape gets a new version and

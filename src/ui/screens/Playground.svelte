@@ -9,7 +9,9 @@
 
 <Screen id="playground" title="Playground" immersive onback={back}>
   <div class="full">
-    <Stage scene={() => import('../scenes/orb.ts')} label="A glass orb that spins when dragged" maxPixelRatio={2} />
+    <Stage scene={() => import('../scenes/orb.ts')} label="A glass orb that spins when dragged" maxPixelRatio={2}>
+      {#snippet fallback()}<div class="stageFallback"></div>{/snippet}
+    </Stage>
   </div>
   <button class="barButton floatingBack" id="back" aria-label="Back" onclick={back}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
@@ -27,6 +29,10 @@
       color-mix(in srgb, var(--color-accent) 18%, transparent),
       transparent
     );
+  }
+  .stageFallback {
+    height: 100%;
+    background: radial-gradient(circle at 50% 45%, var(--color-accent), transparent 45%);
   }
   .floatingBack {
     position: absolute;

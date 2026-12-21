@@ -1,8 +1,9 @@
 // Run with Playwright. The app fits every common iPhone (test/support/app.js IPHONES: SE, base, Pro, Pro Max) in every
 // scene (test/support/scenes.js): the screen is exactly one screen tall and never scrolls sideways; the root stays free
 // to grow (the Home Screen's fix for WebKit bug 301108, kit/styles/kit.css); every control is on screen, unclipped and
-// at least 44 px to tap; and nothing tappable that stays put sits under the status bar's blur (--top-clear) or the home
-// indicator (--bottom-clear). Content that scrolls may pass under both edges: that is what the frost and fade are for.
+// at least 44 px to tap; every field's text is 16px or more; and nothing tappable that stays put sits under the status
+// bar's blur (--top-clear) or the home indicator (--bottom-clear). Content that scrolls may pass under both edges: that
+// is what the frost and fade are for.
 // In a desktop window (DESKTOP) the same holds inside the centered column, and nothing reaches outside it.
 import assert from 'node:assert/strict';
 import open, {DESKTOP, IPHONES, launch, newPhonePage, waitForStillness, oneAtATime} from './support/app.js';
@@ -76,6 +77,13 @@ try {
             if (!scrolling && r.bottom > height - bottomClear + 0.5)
               out.push(`${name} is on the home indicator (bottom ${Math.round(r.bottom)} of ${height})`);
           }
+          // iOS zooms into a field under 16px and a Home Screen app stays zoomed: a component's own `font:` can undo
+          // kit.css's floor (an invisible select over a custom control still takes focus, so opacity doesn't excuse it)
+          for (const field of document.querySelectorAll('input, textarea, select')) {
+            const size = parseFloat(getComputedStyle(field).fontSize);
+            if (field.checkVisibility() && size < 16)
+              out.push(`${field.id ? '#' + field.id : field.tagName} field text is ${size}px (iOS zooms under 16px)`);
+          }
           return out;
         },
         {phone, statusBarClearance: STATUS_BAR_CLEARANCE_PX, homeIndicatorClearance: HOME_INDICATOR_MIN_CLEARANCE_PX},
@@ -84,16 +92,26 @@ try {
     }
     if (phone.desktop) {
       // a keyboard: Escape closes the top sheet first, and goes back once none is open
-      await page.evaluate(showScene, 'idea');
+      await page.evaluate(showScene, 'playground');
+      // focus moves into the sheet, the page behind it can't take any, and closing gives it back
+      const focusIsOn = (selector) => page.evaluate((s) => !!document.activeElement?.closest(s), selector);
+      const opener = page.locator('[data-screen] button').first();
+      await opener.evaluate((button) => button.setAttribute('data-opener', ''));
+      await opener.focus();
       await page.evaluate(() => void T.openSettings());
       await page.locator('[role=dialog]').waitFor();
+      if (!(await focusIsOn('[role=dialog]'))) problems.push('desktop: an open sheet does not take the focus');
+      if (!(await page.evaluate(() => !!document.querySelector('[data-screen]').closest('[inert]'))))
+        problems.push('desktop: the page behind an open sheet still takes focus');
       await page.keyboard.press('Escape');
       await page.locator('[role=dialog]').waitFor({state: 'detached'});
-      if ((await page.evaluate(() => T.navigator.current.screen)) !== 'idea')
+      if (!(await focusIsOn('[data-opener]'))) problems.push('desktop: a closed sheet does not give the focus back');
+      if ((await page.evaluate(() => T.navigator.current.screen)) !== 'playground')
         problems.push('desktop: Escape with a sheet open went back instead of closing the sheet');
       await page.keyboard.press('Escape');
       await page
-        .waitForFunction(() => T.navigator.current.screen === 'home', null, {timeout: 3000})
+        // the screen change waits for frames, slow with 3D drawn in software on a busy CI runner
+        .waitForFunction(() => T.navigator.current.screen === 'home', null, {timeout: 15000})
         .catch(() => problems.push('desktop: Escape does not go back'));
     }
     problems.push(...page.errors.map((error) => `${phoneName}: page error ${error}`));

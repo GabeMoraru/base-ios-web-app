@@ -16,8 +16,8 @@ const FIREBASE_ONLY_IN_BACKEND = forbid(
 const layerRules = (...patterns) => ({'no-restricted-imports': ['error', {patterns}]});
 
 export default ts.config(
-  // .claude/worktrees/ holds agents' copies of the repo
-  {ignores: ['dist/', 'node_modules/', 'test-results/', '.claude/worktrees/']},
+  // public/__/ is Firebase's sign-in helper, copied as it is (BACKEND.md); .claude/worktrees/ holds agents' copies
+  {ignores: ['dist/', 'node_modules/', 'test-results/', 'public/__/', '.claude/worktrees/']},
   {
     files: ['public/sw.js'],
     languageOptions: {globals: {...globals.serviceworker, CACHE_NAME: 'readonly', PRECACHE_FILES: 'readonly'}},

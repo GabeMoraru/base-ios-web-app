@@ -56,7 +56,9 @@ function loadBackend(): Promise<SyncBackend> {
 
 /** Starts sign-in state and sync, once at launch (main.ts). Does nothing when the app has no backend. */
 export function startCloudSync() {
-  account.available = !!(window.firebaseStandIn || appConfig.firebase.apiKey || EMULATOR_HOST);
+  // the test build never reaches a real project: only a test's stand-in (its sign-in iframe held the page's load)
+  const realProject = !!appConfig.firebase.apiKey && import.meta.env.MODE !== 'test';
+  account.available = !!(window.firebaseStandIn || realProject || EMULATOR_HOST);
   if (!account.available) return;
   const start = () =>
     loadBackend().then(

@@ -5,11 +5,12 @@
 // - identifier (`openSheet`, `pace.scale`, `persisted()`) must appear as a word in the code.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 
+// a tracked file just deleted is still listed until the commit (create-app deletes the starter)
 const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {encoding: 'utf8'})
   .split('\n')
-  .filter(Boolean);
+  .filter((path) => path && existsSync(path));
 const docs = tracked.filter((path) => /^[^/]+\.md$/.test(path));
 assert.ok(docs.includes('CLAUDE.md') && docs.includes('CLAUDE-KIT.md'), `expected the agent docs, found ${docs}`);
 const code = tracked.filter((path) =>

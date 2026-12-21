@@ -109,7 +109,7 @@
     min-width: 26px;
     height: 26px;
     padding: 0 var(--space-2);
-    border-radius: 13px;
+    border-radius: var(--radius-pill);
     background: var(--color-surface-raised);
     font: var(--font-caption);
     color: var(--color-text-muted);

@@ -1,8 +1,9 @@
 // `npm run create-app` turns a copy of the base into a new app that still builds: run on a copy of this repo (its
 // current files, committed or not), it rewrites the identity (app.config.ts, theme.css, package.json, README.md,
 // PRODUCT.md, CLAUDE.md), removes the starter and the base-only tooling, and the result typechecks, builds and passes
-// its own Node checks (docs, CI groups, model). Then `npm run sync-base` from this repo into the new app plans nothing
-// app-owned, never brings the base-only tooling back, and records the base commit. Run: node test/create-app.js
+// its own Node checks (docs, CI groups, model) and the browser tests that name scenes (mobile, stage). Then
+// `npm run sync-base` from this repo into the new app plans nothing app-owned, never brings the base-only tooling back,
+// and records the base commit. Run: node test/create-app.js
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {
@@ -118,6 +119,15 @@ try {
   for (const check of ['test/model.js', 'test/docs.js', 'test/conventions.js']) run('node', [check]);
   run('node', ['test/support/groups.js', 'quick']);
   console.log('Passed the new app typechecks, builds and passes its Node checks');
+
+  // the browser tests that name a scene: the starter's are gone, and a new app must pass CI from its first commit
+  const testEnvironment = {...process.env};
+  // each builds the new app, not the base's build this run shares
+  delete testEnvironment.APP_TEST_URL;
+  // one after the other: each draws 3D in software
+  for (const check of ['test/mobile.js', 'test/stage.js'])
+    execFileSync('node', [check], {cwd: appRoot, env: testEnvironment, encoding: 'utf8', stdio: 'pipe'});
+  console.log('Passed the new app fits every iPhone and runs its scene');
 
   // a sync from the base touches only base-owned files
   const planned = run('node', ['scripts/sync-base.js', '--from', root, '--dry-run'])

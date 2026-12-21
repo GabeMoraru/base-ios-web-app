@@ -14,8 +14,9 @@ export const CRAWLERS = ['test/taps.js', 'test/motion.js'];
 export const GROUPS = [
   ['test/taps.js'],
   ['test/motion.js'],
-  ['test/build.js', 'test/assets.js', 'test/model.js', 'test/conventions.js', 'test/docs.js'],
-  ['test/stage.js', 'test/create-app.js', 'test/account.js'],
+  ['test/build.js', 'test/stage.js', 'test/assets.js', 'test/model.js', 'test/conventions.js'],
+  // create-app takes the last two out of a new app; the job needs a file left
+  ['test/docs.js', 'test/create-app.js', 'test/account.js'],
   ['test/mobile.js', 'test/install.js'],
 ];
 
