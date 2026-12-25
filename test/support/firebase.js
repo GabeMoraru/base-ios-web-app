@@ -153,6 +153,7 @@ export default function fakeFirebase(seed = {}) {
       notify(parentOf(path));
       return Promise.resolve();
     },
+    getDocument: (path) => (mayRead(parentOf(path)) ? Promise.resolve(docs[path] ?? null) : fail('permission-denied')),
     askGemini(request) {
       (window.geminiRequests ??= []).push(request);
       const reply = window.geminiReply;

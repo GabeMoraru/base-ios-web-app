@@ -42,6 +42,9 @@ export interface SyncBackend {
   ): () => void;
   /** rejects when the rules refuse it (a write made offline resolves only once it reaches the server) */
   setDocument(path: string, value: Record<string, unknown>): Promise<void>;
+  /** one document, from this device's cache when it is there (so only for documents that never change); null when there
+      is none */
+  getDocument(path: string): Promise<unknown>;
   /** resolves to the reply's text; rejects with {code, status}: status is the HTTP answer, 0 when none came */
   askGemini(request: GeminiRequest): Promise<string>;
 }

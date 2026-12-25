@@ -68,6 +68,9 @@ the column like a phone.
   reads the old key in its `normalize`; never rename a saved field. Never `localStorage` directly.
 - Collections: `syncedRecords(name, version, path, normalize)` (`syncedRecords.svelte.ts`) for records that grow or that
   several accounts write: each is saved and synced on its own, under `shared/<space>/…` (BACKEND.md); deletes are marks.
+- Photos: `shrinkPhoto()` (`photo.ts`) fits one into a document; `keepInAccount()` / `readFromAccount()`
+  (`cloud.svelte.ts`) keep a value written once and too big for `syncedRecords`.
+- Talking: `listen()` (`speech.ts`), offered only while `canListen()`: always leave the keyboard's microphone as the way out.
 - Gemini: `askGemini()` (`cloud.svelte.ts`) goes through Firebase AI Logic, no key in the app. Wait for
   `account.upToDate` before making anything another device may have made already.
 - Time: anything the app waits on by itself uses `afterPaced`/`paced` (`pace.svelte.ts`) so tests can run it fast or

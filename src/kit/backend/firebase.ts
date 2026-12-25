@@ -16,6 +16,8 @@ import {
   collection,
   connectFirestoreEmulator,
   doc,
+  getDoc,
+  getDocFromCache,
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
@@ -106,6 +108,11 @@ export function createFirebaseBackend(
     watchDocuments: (collectionPath, next, fail) =>
       onSnapshot(collection(firestore, collectionPath), {includeMetadataChanges: true}, next, fail),
     setDocument: (path, value) => setDoc(doc(firestore, path), value),
+    getDocument: async (path) => {
+      const document = doc(firestore, path);
+      const snapshot = await getDocFromCache(document).catch(() => getDoc(document));
+      return snapshot.data() ?? null;
+    },
     askGemini,
   };
 }
