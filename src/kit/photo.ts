@@ -1,6 +1,6 @@
 /* A photo from the camera or the library, made small enough for one Firestore document (firestore.rules: 900,000
-   characters) and still sharp enough to read a printed page. */
-const LONG_EDGE_PX = 1800;
+   characters) and still sharp enough to read the small print of a two-page spread. */
+const LONG_EDGE_PX = 2400;
 export const PHOTO_MAX_CHARACTERS = 850_000;
 
 /** the photo as a JPEG data URL; rejects when the file is no image this browser can open */
@@ -13,8 +13,9 @@ export async function shrinkPhoto(file: Blob): Promise<string> {
     const longEdge = Math.max(image.naturalWidth, image.naturalHeight);
     // detail that will not fit costs quality first, then size
     for (const [edge, quality] of [
-      [LONG_EDGE_PX, 0.75],
-      [LONG_EDGE_PX, 0.55],
+      [LONG_EDGE_PX, 0.65],
+      [LONG_EDGE_PX, 0.5],
+      [1800, 0.55],
       [1400, 0.55],
       [1000, 0.5],
     ]) {
