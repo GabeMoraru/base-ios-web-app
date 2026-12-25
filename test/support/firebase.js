@@ -162,6 +162,7 @@ export default function fakeFirebase(seed = {}) {
         ? Promise.resolve(reply)
         : Promise.reject(Object.assign(new Error('gemini'), reply));
     },
+    idToken: () => (current ? Promise.resolve('token of ' + current.uid) : fail('unauthenticated')),
     remoteWrite(path, value) {
       docs[path] = value;
       keep('standInDocs', docs);

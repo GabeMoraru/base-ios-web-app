@@ -47,6 +47,8 @@ export interface SyncBackend {
   getDocument(path: string): Promise<unknown>;
   /** resolves to the reply's text; rejects with {code, status}: status is the HTTP answer, 0 when none came */
   askGemini(request: GeminiRequest): Promise<string>;
+  /** a short-lived token that proves to another server who is signed in */
+  idToken(): Promise<string>;
 }
 declare global {
   interface Window {
