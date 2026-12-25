@@ -65,6 +65,16 @@
     backdrop-filter: blur(14px) saturate(1.3);
     mask-image: linear-gradient(black 60%, transparent);
   }
+  /* a light page (Screen.svelte): white text can't be read over a frost of it, so the bar is solid */
+  @container style(--color-page) {
+    .frost {
+      bottom: 0;
+      background: var(--color-background);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      mask-image: none;
+    }
+  }
   .row {
     position: relative;
     display: grid;
