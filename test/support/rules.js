@@ -11,7 +11,7 @@ const project = process.env.GCLOUD_PROJECT || 'demo-rulescheck';
 const documents = `http://${host}/v1/projects/${project}/databases/(default)/documents`;
 
 /** the emulator accepts an unsigned token: a header, the claims, no signature */
-const tokenFor = (uid) =>
+const tokenFor = (uid, provider = 'google.com') =>
   [
     {alg: 'none', typ: 'JWT'},
     {
@@ -19,6 +19,7 @@ const tokenFor = (uid) =>
       email_verified: uid !== 'unverified',
       sub: uid,
       user_id: uid,
+      firebase: {sign_in_provider: provider, identities: {}},
       iat: 0,
       exp: 9e9,
       aud: project,
@@ -34,17 +35,17 @@ const fields = (value) =>
       typeof field === 'number' ? {doubleValue: field} : {stringValue: field},
     ]),
   );
-async function write(uid, path, value) {
+async function write(uid, path, value, provider) {
   const response = await fetch(`${documents}/${path}`, {
     method: 'PATCH',
-    headers: {'content-type': 'application/json', ...(uid && {authorization: 'Bearer ' + tokenFor(uid)})},
+    headers: {'content-type': 'application/json', ...(uid && {authorization: 'Bearer ' + tokenFor(uid, provider)})},
     body: JSON.stringify({fields: fields(value)}),
   });
   return response.status;
 }
-async function read(uid, path) {
+async function read(uid, path, provider) {
   const response = await fetch(`${documents}/${path}`, {
-    headers: uid ? {authorization: 'Bearer ' + tokenFor(uid)} : {},
+    headers: uid ? {authorization: 'Bearer ' + tokenFor(uid, provider)} : {},
   });
   return response.status;
 }
@@ -95,6 +96,14 @@ assert.equal(
   'nor changes what is there',
 );
 assert.equal(await read('helper', 'shared/club/entries/a'), 200, 'but reads everything');
+// a password account with a full member's address, verified: someone else may have registered it
+const newer = {updatedAt: 99, j: '{}'};
+assert.equal(await read('alice', 'shared/club/entries/a', 'password'), 403, 'a password opens nothing of a person’s');
+assert.equal(await write('alice', 'shared/club/entries/a', newer, 'password'), 403, 'nor changes anything');
+assert.equal(await write('alice', 'shared/club/entries/new', record, 'password'), 403, 'nor adds anything');
+assert.equal(await write('helper', 'shared/club/made/b', record, 'password'), 200, 'a helper signs in with one');
+assert.equal(await read('helper', 'shared/club/entries/a', 'password'), 200, 'and reads');
+assert.equal(await write('helper', 'shared/club/entries/b', record, 'password'), 403, 'and writes only what it may');
 assert.equal(await read('bob', 'shared/club/entries/a'), 403, 'someone not on the list reads nothing');
 assert.equal(await write('bob', 'shared/club/entries/c', record), 403, 'and writes nothing');
 assert.equal(await read(null, 'shared/club/entries/a'), 403, 'nor does anyone signed out');
