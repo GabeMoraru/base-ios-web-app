@@ -114,5 +114,6 @@ export function createFirebaseBackend(
       return snapshot.data() ?? null;
     },
     askGemini,
+    idToken: () => (auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error('Not signed in'))),
   };
 }

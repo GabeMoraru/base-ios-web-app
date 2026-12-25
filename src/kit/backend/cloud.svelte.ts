@@ -205,6 +205,10 @@ export function askGemini(request: GeminiRequest): Promise<string> {
 
 const signedOut = () => Promise.reject(Object.assign(new Error('Not signed in'), {code: 'unauthenticated'}));
 
+/** Proof of who is signed in, for a server of the app's own (`Authorization: Bearer …`). The server must check it, for
+    instance by reading a document of a shared space with it: firestore.rules then decide. Never send it anywhere else. */
+export const accountToken = (): Promise<string> => (backend && account.signedIn ? backend.idToken() : signedOut());
+
 /** Keeps a value that is written once, never changed, and too big for syncedRecords() (a photo), as the document `path`
     of a shared space. Offline, Firestore holds it and sends it later: resolves only once the server has it. */
 export const keepInAccount = (path: string, value: unknown): Promise<void> =>

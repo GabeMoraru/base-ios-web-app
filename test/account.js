@@ -42,6 +42,11 @@ try {
   await phone.waitForFunction((path) => window.firebaseStandIn.documents()[path]?.j.includes('Synced idea'), path, {
     timeout: 3000,
   });
+  assert.equal(
+    await phone.evaluate(() => T.accountToken()),
+    'token of ' + uid,
+    'proof of who is signed in, for a server',
+  );
   console.log('Passed sign-in, and a change reaches the account');
 
   // ---- a second device, signed in to the same account, gets it
@@ -118,6 +123,7 @@ try {
   );
   assert.equal(await second.evaluate(() => sessionStorage.getItem('standInCacheCleared')), '1', 'cache cleared');
   assert.equal(await second.evaluate(() => T.account.signedIn), false);
+  assert.equal(await second.evaluate(() => T.accountToken().catch((error) => error.code)), 'unauthenticated');
   console.log('Passed sign-out forgets the device’s copy');
 
   // ---- a sign-out that fails says so and stays signed in

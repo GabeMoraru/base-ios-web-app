@@ -73,6 +73,7 @@ the column like a phone.
 - Talking: `listen()` (`speech.ts`), offered only while `canListen()`: always leave the keyboard's microphone as the way out.
 - Gemini: `askGemini()` (`cloud.svelte.ts`) goes through Firebase AI Logic, no key in the app. Wait for
   `account.upToDate` before making anything another device may have made already.
+- A server of the app's own: `accountToken()` (`cloud.svelte.ts`) proves who is asking; the server checks it before anything else.
 - Time: anything the app waits on by itself uses `afterPaced`/`paced` (`pace.svelte.ts`) so tests can run it fast or
   hold it still (`pace.scale`); no bare `setTimeout` in `app/` or `ui/`.
 - Feedback: no toasts; say things where they happened (a line in the sheet or screen). `haptic()` (`haptics.ts`, iOS 18+ switch
