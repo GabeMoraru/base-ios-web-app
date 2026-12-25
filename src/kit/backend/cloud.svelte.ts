@@ -5,6 +5,7 @@
    (last writer wins per document; firestore.rules refuse a write older than the stored copy). Offline, Firestore keeps
    writes and sends them later. A failed connection is quiet and retried; a refused write keeps the change on the device.
    Screens reach this only through src/app/account.ts. */
+import {SvelteSet} from 'svelte/reactivity';
 import appConfig from '../../../app.config.ts';
 import {errorCode, reportUnlessConnectionError} from '../errors.ts';
 import {onPersistedChange, persistedDocuments} from '../persisted.svelte.ts';
@@ -41,6 +42,11 @@ export const account = $state({
   /** sign-out found changes the account hasn't received: Settings offers to sign out anyway (signOutAnyway) */
   signOutWouldLoseChanges: false,
 });
+
+/** the documents (by path) with a change from this device that the account hasn't confirmed */
+const unsentPaths = new SvelteSet<string>();
+/** the account has this device's copy of a record: the app can be closed and nothing waits on it */
+export const isInAccount = (path: string) => account.upToDate && !unsentPaths.has(path);
 
 let backend: SyncBackend | null = null;
 let backendLoading: Promise<SyncBackend> | null = null;
@@ -110,6 +116,7 @@ function connect(sync: SyncBackend, user: AuthUser) {
   );
   stopSync = () => {
     for (const stop of stops) stop();
+    unsentPaths.clear();
     stopSync = () => {};
     account.upToDate = false;
   };
@@ -138,8 +145,14 @@ function keepInStep(sync: SyncBackend, collectionPath: string, collection: Synce
     const {updatedAt, value} = collection.read(key);
     // never changed here (a default value), or the account already has this copy or a newer one
     if (!updatedAt || updatedAt <= (accountUpdatedAt.get(key) ?? 0)) return;
-    sync.setDocument(`${collectionPath}/${key}`, {updatedAt, j: JSON.stringify(value)}).then(
-      () => accountUpdatedAt.set(key, Math.max(updatedAt, accountUpdatedAt.get(key) ?? 0)),
+    const path = `${collectionPath}/${key}`;
+    unsentPaths.add(path);
+    sync.setDocument(path, {updatedAt, j: JSON.stringify(value)}).then(
+      () => {
+        accountUpdatedAt.set(key, Math.max(updatedAt, accountUpdatedAt.get(key) ?? 0));
+        // unless he changed it again meanwhile
+        if (collection.read(key).updatedAt <= updatedAt) unsentPaths.delete(path);
+      },
       (error: unknown) => {
         // refused as older than the account's copy: that copy arrives through the watch
         if (errorCode(error) === 'permission-denied' && (accountUpdatedAt.get(key) ?? 0) >= updatedAt) return;

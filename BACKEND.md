@@ -48,7 +48,8 @@ truly relational (joins, SQL queries, reports across users); then replace `src/k
 
 `syncedRecords()` (`src/kit/syncedRecords.svelte.ts`) keeps a growing collection, one Firestore document per record, under
 `shared/<space>/<collection>`. Who may enter is the document `shared/<space>` with one map field, `members`: each key an
-account's email, each value a list of the collections it may write (`*` for all). Write it by hand in the console; no
+account's email, each value a list of the collections it may write. `*` means all of them, is for people, and works only signed in
+with Google; give a helper program its own account and name its collections. Write it by hand in the console; no
 app can. Every member reads everything.
 
 ## Gemini (optional)

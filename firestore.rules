@@ -27,7 +27,11 @@ service cloud.firestore {
         return get(/databases/$(database)/documents/shared/$(space)).data.members.get(request.auth.token.email, []);
       }
       function signedIn() {
-        return request.auth != null && request.auth.token.email_verified == true;
+        // A member who may write everything is a person, and a person signs in with Google. With Email/Password on (for
+        // a helper program), anyone can register a member's address with their own password, and it counts as verified
+        // once the member clicks the email Firebase sends.
+        return request.auth != null && request.auth.token.email_verified == true
+          && (request.auth.token.firebase.sign_in_provider == 'google.com' || !('*' in mayWriteTo()));
       }
       allow read: if signedIn() && mayWriteTo().size() > 0;
       allow create, update: if signedIn()
