@@ -19,8 +19,9 @@ export interface AppConfig {
   /** the launch screen's name and the accent the theme starts from (src/styles/theme.css reads its own copy) */
   accentColor: string;
   /** Firebase web config (not a secret: firestore.rules decide who reads what). Empty apiKey = no sign-in, saves stay
-      on the device. See BACKEND.md. */
-  firebase: {apiKey: string; authDomain: string; projectId: string; appId: string};
+      on the device. See BACKEND.md.
+      appCheckSiteKey: only an app that asks Gemini needs one. */
+  firebase: {apiKey: string; authDomain: string; projectId: string; appId: string; appCheckSiteKey?: string};
 }
 
 const config: AppConfig = {

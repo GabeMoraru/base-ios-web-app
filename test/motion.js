@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import open, {launch, newPhonePage, setAnimationSpeed, waitForStillness} from './support/app.js';
 import {crawlEveryTap, firstShard, SHARD} from './support/crawl.js';
-import {showScene} from './support/scenes.js';
+import {PUSHED_SCENE, showScene} from './support/scenes.js';
 
 const browser = await launch();
 try {
@@ -43,7 +43,7 @@ try {
     await page.waitForFunction(() => T.sheets.open.length === 0, null, {timeout: 3000});
 
     // a swipe from the left edge goes back
-    await page.evaluate(showScene, 'playground');
+    await page.evaluate(showScene, PUSHED_SCENE);
     await waitForStillness(page);
     await drag({x: 4, y: 400}, {x: 220, y: 410});
     await page.waitForFunction(() => T.navigator.current.screen === 'home', null, {timeout: 3000});

@@ -7,7 +7,7 @@
 // In a desktop window (DESKTOP) the same holds inside the centered column, and nothing reaches outside it.
 import assert from 'node:assert/strict';
 import open, {DESKTOP, IPHONES, launch, newPhonePage, waitForStillness, oneAtATime} from './support/app.js';
-import {SCENES, showScene} from './support/scenes.js';
+import {PUSHED_SCENE, SCENES, showScene} from './support/scenes.js';
 
 const STATUS_BAR_CLEARANCE_PX = 20;
 const HOME_INDICATOR_MIN_CLEARANCE_PX = 12;
@@ -92,7 +92,8 @@ try {
     }
     if (phone.desktop) {
       // a keyboard: Escape closes the top sheet first, and goes back once none is open
-      await page.evaluate(showScene, 'playground');
+      await page.evaluate(showScene, PUSHED_SCENE);
+      const pushedScreen = await page.evaluate(() => T.navigator.current.screen);
       // focus moves into the sheet, the page behind it can't take any, and closing gives it back
       const focusIsOn = (selector) => page.evaluate((s) => !!document.activeElement?.closest(s), selector);
       const opener = page.locator('[data-screen] button').first();
@@ -106,7 +107,7 @@ try {
       await page.keyboard.press('Escape');
       await page.locator('[role=dialog]').waitFor({state: 'detached'});
       if (!(await focusIsOn('[data-opener]'))) problems.push('desktop: a closed sheet does not give the focus back');
-      if ((await page.evaluate(() => T.navigator.current.screen)) !== 'playground')
+      if ((await page.evaluate(() => T.navigator.current.screen)) !== pushedScreen)
         problems.push('desktop: Escape with a sheet open went back instead of closing the sheet');
       await page.keyboard.press('Escape');
       await page

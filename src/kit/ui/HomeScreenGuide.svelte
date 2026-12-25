@@ -209,6 +209,7 @@
     overflow: hidden;
     border-radius: var(--radius-medium);
     background: var(--color-background);
+    color: var(--color-on-background, var(--color-text));
     box-shadow: inset 0 0 0 1px var(--color-line);
   }
   .stage {
@@ -232,7 +233,7 @@
   }
   @media (max-height: 760px) {
     .phone {
-      --k: 0.72;
+      --k: 0.7;
     }
   }
   /* inside the phone: iOS's own dark chrome, in its own system font */

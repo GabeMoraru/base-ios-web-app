@@ -1,10 +1,16 @@
 // Run with Playwright. Scenes on a Stage (kit/stage/Stage.svelte): the 3D orb starts and draws; its frames stop while
 // the page is hidden and come back after; under reduced motion it draws only when asked (no endless loop); leaving its
 // screen frees its WebGL context (no more live than canvases shown); and with no WebGL the stage shows its fallback.
-// It uses only the Playground, which a new app keeps (create-app removes the starter's other scenes).
+// It uses only the Playground, which a new app starts with (create-app removes the starter's other scenes); an app that
+// has dropped it (no 'playground' in its SCENES) has no stage to check here.
 import assert from 'node:assert/strict';
 import open, {launch, newPhonePage} from './support/app.js';
-import {showScene} from './support/scenes.js';
+import {SCENES, showScene} from './support/scenes.js';
+
+if (!SCENES.includes('playground')) {
+  console.log('Passed stage: this app has no Playground, nothing to check');
+  process.exit(0);
+}
 
 // never just `canvas`: the starter's Home has one too, still there until the screen changes
 const PLAYGROUND_CANVAS = '[data-screen=playground] canvas[data-ready]';

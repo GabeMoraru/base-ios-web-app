@@ -1,6 +1,7 @@
 /* Sign-in and sync, when the app has a backend (app.config.ts firebase.apiKey; off by default: saves stay on the
    device). Every persisted value (kit/persisted.svelte.ts) is one document under the signed-in account:
-   users/<uid>/docs/<storage key> = {updatedAt, j: JSON}. Between the device and the account the newer copy wins, whole
+   users/<uid>/docs/<storage key> = {updatedAt, j: JSON}; every record of a collection (kit/syncedRecords.svelte.ts) is
+   one in the same shape under the collection's own path, which several accounts may share. Between the device and the account the newer copy wins, whole
    (last writer wins per document; firestore.rules refuse a write older than the stored copy). Offline, Firestore keeps
    writes and sends them later. A failed connection is quiet and retried; a refused write keeps the change on the device.
    Screens reach this only through src/app/account.ts. */
@@ -9,8 +10,9 @@ import {errorCode, reportUnlessConnectionError} from '../errors.ts';
 import {onPersistedChange, persistedDocuments} from '../persisted.svelte.ts';
 import {isHomeScreenApp} from '../platform.ts';
 import {forgetEverythingSaved, loadSaved, save, storageKey} from '../storage.ts';
+import {syncedCollections, type SyncedCollection} from '../syncedRecords.svelte.ts';
 import {addReloadGuard} from '../update.ts';
-import type {AuthUser, SyncBackend} from './backend.ts';
+import type {AuthUser, GeminiRequest, SyncBackend} from './backend.ts';
 
 // a reload onto a new build waits while a sign-in or sign-out is under way (saved changes are safe across one anyway)
 addReloadGuard(() => account.busy);
@@ -27,6 +29,10 @@ export const account = $state({
   /** the app has a backend: Settings offers sign-in */
   available: false,
   signedIn: false,
+  /** whether someone is signed in is known (the backend loads after the first screen): offer sign-in only then */
+  checked: false,
+  /** the account's own copy of everything has arrived since launch, not just this device's cache of it */
+  upToDate: false,
   email: '',
   /** a sign-in or sign-out is under way */
   busy: false,
@@ -46,6 +52,7 @@ function loadBackend(): Promise<SyncBackend> {
       createFirebaseBackend(
         EMULATOR_HOST ? {...appConfig.firebase, projectId: 'demo-' + appConfig.slug} : appConfig.firebase,
         EMULATOR_HOST,
+        appConfig.firebase.appCheckSiteKey ?? '',
       ),
     )
     .catch((error: unknown) => {
@@ -66,7 +73,11 @@ export function startCloudSync() {
         backend = loaded;
         // a failed redirect sign-in reports back only here
         loaded.getRedirectResult().catch((error: unknown) => (account.message = signInErrorMessage(error)));
-        loaded.onAuthStateChanged((user) => (user ? connect(loaded, user) : disconnect()));
+        loaded.onAuthStateChanged((user) => {
+          if (user) connect(loaded, user);
+          else disconnect();
+          account.checked = true;
+        });
       },
       (error: unknown) => {
         console.warn('Sync backend could not load; trying again when the connection returns', error);
@@ -90,16 +101,41 @@ function connect(sync: SyncBackend, user: AuthUser) {
   stopSync();
   account.signedIn = true;
   account.email = user.email ?? '';
-  const collectionPath = `users/${user.uid}/docs`;
+  const kept = [{path: `users/${user.uid}/docs`, collection: persistedCollection}, ...syncedCollections];
+  let stillToHear = kept.length;
+  const stops = kept.map(({path, collection}) =>
+    keepInStep(sync, path, collection, () => {
+      if (--stillToHear === 0) account.upToDate = true;
+    }),
+  );
+  stopSync = () => {
+    for (const stop of stops) stop();
+    stopSync = () => {};
+    account.upToDate = false;
+  };
+}
+
+/** the persisted() values as a collection: a fixed set of keys, so a document no value declares is ignored */
+const persistedCollection: SyncedCollection = {
+  keys: () => persistedDocuments.keys(),
+  read(key) {
+    const document = persistedDocuments.get(key);
+    if (!document) throw new Error('No persisted document ' + key);
+    return document.read();
+  },
+  applyIfNewer: (key, updatedAt, value) => persistedDocuments.get(key)?.applyIfNewer(updatedAt, value),
+  onChange: onPersistedChange,
+};
+
+/** keeps a collection on this device and its Firestore documents in step; returns the stop */
+function keepInStep(sync: SyncBackend, collectionPath: string, collection: SyncedCollection, onFirstHeard: () => void) {
   /** the newest updatedAt the account holds per document, as far as this device has heard */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping for the sync, never rendered
   const accountUpdatedAt = new Map<string, number>();
   let heardFromServer = false;
 
   function send(key: string) {
-    const document = persistedDocuments.get(key);
-    if (!document) throw new Error('No persisted document ' + key);
-    const {updatedAt, value} = document.read();
+    const {updatedAt, value} = collection.read(key);
     // never changed here (a default value), or the account already has this copy or a newer one
     if (!updatedAt || updatedAt <= (accountUpdatedAt.get(key) ?? 0)) return;
     sync.setDocument(`${collectionPath}/${key}`, {updatedAt, j: JSON.stringify(value)}).then(
@@ -124,22 +160,34 @@ function connect(sync: SyncBackend, user: AuthUser) {
         const data = synced.data() as {updatedAt?: unknown; j?: unknown};
         if (typeof data.updatedAt !== 'number' || typeof data.j !== 'string') continue;
         accountUpdatedAt.set(synced.id, Math.max(data.updatedAt, accountUpdatedAt.get(synced.id) ?? 0));
-        persistedDocuments.get(synced.id)?.applyIfNewer(data.updatedAt, JSON.parse(data.j));
+        collection.applyIfNewer(synced.id, data.updatedAt, JSON.parse(data.j));
       }
       // once the server's copy is known (not just this device's cache), send what is newer here
       if (!heardFromServer && !snapshot.metadata.fromCache) {
         heardFromServer = true;
-        for (const key of persistedDocuments.keys()) send(key);
+        for (const key of collection.keys()) send(key);
+        onFirstHeard();
       }
     },
-    (error) => reportUnlessConnectionError('Watching the account failed', error),
+    (error) => {
+      if (errorCode(error) === 'permission-denied')
+        account.message = 'This Google account doesn’t have access yet. Your changes stay on this iPhone.';
+      reportUnlessConnectionError('Watching ' + collectionPath + ' failed', error);
+    },
   );
-  const stopListening = onPersistedChange((key) => heardFromServer && send(key));
-  stopSync = () => {
+  const stopListening = collection.onChange((key) => heardFromServer && send(key));
+  return () => {
     stopWatching();
     stopListening();
-    stopSync = () => {};
   };
+}
+
+/** Asks Gemini, through Firebase (no key in the app: Firebase holds it, and App Check and sign-in guard it). Resolves
+    to the reply's text; rejects with a `code`, and a `status` when a server answered. */
+export function askGemini(request: GeminiRequest): Promise<string> {
+  if (!backend || !account.signedIn)
+    return Promise.reject(Object.assign(new Error('Gemini needs a signed-in account'), {code: 'unauthenticated'}));
+  return backend.askGemini(request);
 }
 
 function disconnect() {

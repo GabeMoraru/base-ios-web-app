@@ -2,15 +2,18 @@
 // window.firebaseStandIn before the app starts. Use: page.addInitScript(fakeFirebase, seed).
 // Accounts and documents live in sessionStorage, so they survive reloads (a sign-out reloads the app).
 // seed (applied on the first load only): uid = already signed in (with seed.email), docs = {path: {updatedAt, j}}.
+// seed.members = {email: ['*'] or [collection, …]}: who may enter every shared/<space> (firestore.rules); unset = everyone.
 // seed.serverAfterMs = ms: until then (each page load) every snapshot, echoes of local writes too, comes from the cache
 // (metadata.fromCache), as when Firestore launches offline or on a weak signal; then the server's copy arrives.
-// It follows firestore.rules: only the signed-in account's users/<uid>/docs/*, shaped {updatedAt, j}, never older than
+// It follows firestore.rules: only the signed-in account's users/<uid>/docs/* and the shared spaces it may enter, shaped {updatedAt, j}, never older than
 // the stored copy. Like Firestore, a write shows in snapshots at once (metadata.hasPendingWrites) and a refused one is
 // rolled back when the server refuses it. Switches, set on window in the page:
 // - googleAs = an email: Google sign-in signs in that account (new emails get a new uid); unset = the popup is closed
 // - popupError = a code: the popup fails with it ('auth/popup-blocked' falls back to the redirect)
 // - signOutError = a code: sign-out fails with it
 // - refuseWrites: every write is refused (permission-denied); writesHang: writes never reach the server (offline)
+// - geminiReply = the text askGemini answers with, or {code, status} to fail with; unset = it never answers.
+//   geminiRequests: every request made
 // - firebaseStandIn.remoteWrite(path, value): another device writes a document (watchers hear it)
 // - firebaseStandIn.documents(): every stored document
 // - sessionStorage 'standInCacheCleared' = '1' once sign-out cleared the cache; window.redirected after a redirect
@@ -80,12 +83,20 @@ export default function fakeFirebase(seed = {}) {
       .forEach((watcher) => setTimeout(() => watcher.next(snapshotOf(collectionPath, pendingWrite)), 5));
   }
   // firestore.rules, in short
+  /** the collections of shared spaces this account may write; empty: it may not even read */
+  const sharedWrites = () => (seed.members ? (seed.members[current?.email] ?? []) : ['*']);
+  const mayRead = (collectionPath) =>
+    !!current &&
+    (collectionPath === `users/${current.uid}/docs` ||
+      (/^shared\/[^/]+\/[^/]+$/.test(collectionPath) && sharedWrites().length > 0));
   const mayWrite = (path, value) => {
     const match = /^users\/([^/]+)\/docs\/([^/]+)$/.exec(path);
+    const shared = /^shared\/[^/]+\/([^/]+)\/[^/]+$/.exec(path);
     return (
       !!current &&
-      !!match &&
-      match[1] === current.uid &&
+      (match
+        ? match[1] === current.uid
+        : !!shared && (sharedWrites().includes('*') || sharedWrites().includes(shared[1]))) &&
       Object.keys(value).sort().join() === 'j,updatedAt' &&
       typeof value.j === 'string' &&
       typeof value.updatedAt === 'number' &&
@@ -116,7 +127,7 @@ export default function fakeFirebase(seed = {}) {
       return Promise.resolve();
     },
     watchDocuments(collectionPath, next, failWatch) {
-      if (!current || collectionPath !== `users/${current.uid}/docs`) {
+      if (!mayRead(collectionPath)) {
         setTimeout(() => failWatch(Object.assign(new Error('permission-denied'), {code: 'permission-denied'})), 0);
         return () => {};
       }
@@ -141,6 +152,14 @@ export default function fakeFirebase(seed = {}) {
       keep('standInDocs', docs);
       notify(parentOf(path));
       return Promise.resolve();
+    },
+    askGemini(request) {
+      (window.geminiRequests ??= []).push(request);
+      const reply = window.geminiReply;
+      if (reply === undefined) return new Promise(() => {});
+      return typeof reply === 'string'
+        ? Promise.resolve(reply)
+        : Promise.reject(Object.assign(new Error('gemini'), reply));
     },
     remoteWrite(path, value) {
       docs[path] = value;

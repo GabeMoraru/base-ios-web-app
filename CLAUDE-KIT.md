@@ -22,7 +22,8 @@ the column like a phone.
 
 ## The screen's edges
 
-- Top: the app draws under the status bar (`black-translucent`, white text: themes stay dark). iOS 26 also draws a soft
+- Top: the app draws under the status bar (`black-translucent`, white text: that band stays dark; a light
+  page sets `--color-page` and `--color-on-background`, `Screen.svelte`). iOS 26 also draws a soft
   blur under a Home Screen app's status bar, a little below the inset, that no page can turn off. Nothing readable or
   tappable goes above `--top-clear` (`--safe-top` + `--status-bar-clearance`). Screens scroll under a frosted `TopBar`;
   an immersive screen gets a scrim instead (`Screen.svelte`).
@@ -65,6 +66,10 @@ the column like a phone.
   `<slug>.<name>.v<version>`, synced to the account when signed in (newest copy wins). `normalize` never throws: it
   turns any saved value (older shape, another device's, garbage) into a valid one. A new shape gets a new version and
   reads the old key in its `normalize`; never rename a saved field. Never `localStorage` directly.
+- Collections: `syncedRecords(name, version, path, normalize)` (`syncedRecords.svelte.ts`) for records that grow or that
+  several accounts write: each is saved and synced on its own, under `shared/<space>/…` (BACKEND.md); deletes are marks.
+- Gemini: `askGemini()` (`cloud.svelte.ts`) goes through Firebase AI Logic, no key in the app. Wait for
+  `account.upToDate` before making anything another device may have made already.
 - Time: anything the app waits on by itself uses `afterPaced`/`paced` (`pace.svelte.ts`) so tests can run it fast or
   hold it still (`pace.scale`); no bare `setTimeout` in `app/` or `ui/`.
 - Feedback: no toasts; say things where they happened (a line in the sheet or screen). `haptic()` (`haptics.ts`, iOS 18+ switch
@@ -152,5 +157,5 @@ documented here, in CLAUDE.md or README, fix the doc in the same change.
   fails the merge: rebase on `main` and push again.
 - CI (`ci.yml`): `check` builds and uploads the site; `test` runs the jobs of `test/support/groups.js` side by side.
   `deploy.yml` publishes CI's build when `main`'s tree is the one CI built, else builds `main`, to GitHub Pages under
-  `/<repository>/` (every URL relative). It also keeps `node_modules` and Chromium caches warm on `main`.
+  `/<repository>/` (every URL relative), or to Firebase Hosting when `FIREBASE_PROJECT` is set (BACKEND.md). It also keeps `node_modules` and Chromium caches warm on `main`.
 - Sign-in and sync: off until `firebase.apiKey` is set; the owner's steps are in BACKEND.md.

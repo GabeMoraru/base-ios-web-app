@@ -3,6 +3,9 @@
      as it scrolls away, iOS style. `onback` shows the back button and lets a swipe from the left edge (or Escape, on a
      keyboard, with no sheet open) go back.
      `immersive`: no bar and no padding (a full-bleed 3D or game screen); a scrim keeps the status bar readable.
+     A light page: a theme that sets --color-page (with --color-on-background, the text on the dark background) gets
+     the bar and the large title as a band of --color-background, which keeps the status bar's white text readable, and
+     the content on --color-page below it.
      Both edges: nothing readable or tappable under the status bar's blur (--top-clear) or the home indicator
      (--bottom-clear); content scrolls under a frosted top bar and fades out at the foot. test/mobile.js checks. -->
 <script lang="ts">
@@ -16,6 +19,7 @@
     title,
     largeTitle = false,
     onback,
+    backLabel,
     immersive = false,
     titleTransitionName,
     actions,
@@ -26,6 +30,8 @@
     title: string;
     largeTitle?: boolean;
     onback?: () => void;
+    /** where back goes, in words beside the arrow (the arrow alone without it) */
+    backLabel?: string;
     immersive?: boolean;
     /** a view-transition-name for the large title: the element that opened this screen, given the same name, morphs
         into it on push and back on pop (e.g. a list row's title) */
@@ -84,10 +90,12 @@
     <div class="statusScrim" aria-hidden="true"></div>
     <div class="immersiveContent">{@render children()}</div>
   {:else}
-    <TopBar {title} {titleShown} {onback} {actions} />
+    <TopBar {title} {titleShown} {onback} {backLabel} {actions} />
     <div class="scroller" {@attach followScroll}>
-      {#if largeTitle}<h1 class="largeTitle" style:view-transition-name={titleTransitionName}>{title}</h1>{/if}
-      {@render children()}
+      <div class="titleBand">
+        {#if largeTitle}<h1 class="largeTitle" style:view-transition-name={titleTransitionName}>{title}</h1>{/if}
+      </div>
+      <div class="page">{@render children()}</div>
     </div>
     <div class="homeIndicatorFade" aria-hidden="true"></div>
   {/if}
@@ -104,15 +112,34 @@
     height: 100%;
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    padding: calc(var(--top-clear) + 52px) calc(var(--page-gutter) + var(--safe-right))
-      calc(var(--bottom-clear) + var(--space-6)) calc(var(--page-gutter) + var(--safe-left));
+    display: flex;
+    flex-direction: column;
+    /* what a pull past either end shows: the band above, the page below */
+    background: linear-gradient(var(--color-background) 50%, var(--color-page, var(--color-background)) 50%);
     -webkit-overflow-scrolling: touch;
   }
+  .titleBand,
+  .page {
+    padding-inline: calc(var(--page-gutter) + var(--safe-left)) calc(var(--page-gutter) + var(--safe-right));
+  }
+  .titleBand {
+    flex: none;
+    padding-top: calc(var(--top-clear) + 52px);
+    background: var(--color-background);
+    color: var(--color-on-background, var(--color-text));
+  }
+  .page {
+    flex: 1 0 auto;
+    padding-bottom: calc(var(--bottom-clear) + var(--space-6));
+    background: var(--color-page, var(--color-background));
+  }
   .largeTitle {
-    margin: 0 0 var(--space-4);
+    margin: 0;
+    padding-bottom: var(--space-4);
     font: var(--font-large-title);
     letter-spacing: -0.01em;
     text-wrap: balance;
+    overflow-wrap: break-word;
   }
   /* the foot's scroll edge: content scrolling past the home indicator fades out instead of running under it */
   .homeIndicatorFade {
@@ -121,7 +148,7 @@
     height: calc(var(--bottom-clear) + var(--space-4));
     z-index: 10;
     pointer-events: none;
-    background: linear-gradient(transparent, var(--color-background) 85%);
+    background: linear-gradient(transparent, var(--color-page, var(--color-background)) 85%);
   }
   .immersiveContent {
     position: absolute;

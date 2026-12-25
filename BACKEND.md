@@ -35,12 +35,32 @@ truly relational (joins, SQL queries, reports across users); then replace `src/k
      `https://<domain>/__/auth/handler` to the OAuth client's Authorized redirect URIs (Google Cloud console ›
      APIs & Services › Credentials). The service worker never caches `/__/`. Refresh the helper if sign-in breaks after
      a Firebase SDK update.
-   - **Firebase Hosting, when there is no domain.** Hosting serves the helper itself: set `authDomain` to
-     `<project>.web.app`, add `https://<project>.web.app/__/auth/handler` as an Authorized redirect URI, and deploy
-     `dist/` there (`firebase init hosting:github` sets up a deploy workflow and its secret) instead of GitHub Pages.
+   - **Firebase Hosting, when there is no domain (or the repository is private).** Hosting serves the helper itself: set
+     `authDomain` to `<project>.web.app` and add `https://<project>.web.app/__/auth/handler` as an Authorized redirect
+     URI. Then `deploy.yml` publishes there instead of GitHub Pages: in the repository's Settings › Secrets and
+     variables › Actions add the variable `FIREBASE_PROJECT` (the project's id) and the secret
+     `FIREBASE_SERVICE_ACCOUNT` (the JSON key of a service account with the Firebase Hosting Admin role).
 6. **Try it.** On the Mac, `firebase emulators:start` and open the dev server over Wi-Fi (`http://<mac>.local:5173`): it
    talks to the emulators under a `demo-` project and can never touch production. Then deploy and sign in from the
    Home Screen app on an iPhone.
+
+## Records several accounts share
+
+`syncedRecords()` (`src/kit/syncedRecords.svelte.ts`) keeps a growing collection, one Firestore document per record, under
+`shared/<space>/<collection>`. Who may enter is the document `shared/<space>` with one map field, `members`: each key an
+account's email, each value a list of the collections it may write (`*` for all). Write it by hand in the console; no
+app can. Every member reads everything.
+
+## Gemini (optional)
+
+`askGemini()` goes through Firebase AI Logic, so no key is in the app. In the Firebase console:
+
+1. AI Services › AI Logic › Get started › Gemini Developer API (no billing account needed).
+2. In the Google Cloud console, Security › reCAPTCHA
+   ([direct link](https://console.cloud.google.com/security/recaptcha)): create a Web key for the app's domain, without
+   the checkbox challenge. Put the key in `appCheckSiteKey` in `app.config.ts` (it is public).
+3. Security › App Check › Apps: register the web app with reCAPTCHA Enterprise and that key. Under APIs, Firebase AI
+   Logic should read Enforced.
 
 ## Rules of the road
 
