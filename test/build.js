@@ -1,5 +1,5 @@
 // The production bundle as GitHub Pages serves it (under /<slug>/, pages cached max-age=600): it boots without errors;
-// its service worker (public/sw.js) precaches every built file, so a lazy part never opened online (the 3D Playground)
+// its service worker (public/sw.js) precaches every built file, so a lazy part never opened online (the Home Screen guide)
 // still opens offline; a slow network launches from the cache; pruning drops only older builds' files; and a new
 // deploy reaches the app (src/kit/update.ts): on return from the background, never under a tap since the return or an
 // open sheet, and a relaunch gets past the HTTP cache.
@@ -15,6 +15,7 @@ import {build} from 'vite';
 import appConfig from '../app.config.ts';
 import {launch, newPhonePage} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
+import {openPushedScreen} from './support/scenes.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 // two deploys: the same app, its scripts under new names (as any code change gives them)
@@ -40,8 +41,8 @@ const precacheFilesOf = (dir) => {
 };
 const precacheFiles = precacheFilesOf(currentDir);
 assert.ok(
-  precacheFiles.some((file) => /^assets\/orb-.+\.js$/.test(file)),
-  `the lazy 3D scene is precached: ${precacheFiles}`,
+  precacheFiles.some((file) => /^assets\/HomeScreenGuideSheet-.+\.js$/.test(file)),
+  `the lazy chunks are precached, such as the guide's: ${precacheFiles}`,
 );
 for (const file of precacheFiles) assert.ok(existsSync(join(currentDir, file)), `precached ${file} exists`);
 
@@ -117,16 +118,21 @@ try {
   }, 'every built file is precached in 15 s');
   console.log('Passed service worker precaches the build');
 
-  // offline: the app launches from the cache, and the 3D Playground, never opened online, opens and draws
+  // offline: the app launches from the cache, and its lazy parts, never opened online, open
   await page.context().setOffline(true);
   await page.reload();
   await page.waitForSelector(HOME, {timeout: 15000});
-  await page.click('#openPlayground');
-  await page.waitForSelector('[data-screen=playground] canvas[data-ready]', {timeout: 15000});
+  await page.click('#openSettings');
+  await page.click('#openHomeScreenGuide');
+  await page.waitForSelector('[data-step]', {timeout: 15000});
+  await page.click('#homeScreenGuideDone');
+  await page.click('#closeSheet');
+  await page.waitForSelector('[role=dialog]', {state: 'detached'});
+  await openPushedScreen(page);
   await page.click('#back');
   await page.waitForSelector(HOME, {timeout: 15000});
   assert.deepEqual(errors, []);
-  console.log('Passed offline launch opens the lazy 3D Playground');
+  console.log('Passed offline launch opens the lazy parts');
 
   // a weak signal: the page answers late, so the launch shows the cached copy
   await page.context().setOffline(false);
@@ -195,10 +201,9 @@ try {
   await stays('no new deploy: no reload');
   // the first return after a deploy: the worker still holds the old page, so the check must reach the network
   // ...from a screen deep in the app: the reload lands back on it
-  await page.click('#openPlayground');
-  await page.waitForSelector('[data-screen=playground]');
+  const pushedScreen = await openPushedScreen(page);
   servedDir = nextDir;
-  await reloadsOnto(true, '[data-screen=playground]');
+  await reloadsOnto(true, pushedScreen);
   await page.click('#back');
   await page.waitForSelector(HOME);
   console.log('Passed a return after a deploy reloads onto it, on the same screen');

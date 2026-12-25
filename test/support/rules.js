@@ -14,7 +14,16 @@ const documents = `http://${host}/v1/projects/${project}/databases/(default)/doc
 const tokenFor = (uid) =>
   [
     {alg: 'none', typ: 'JWT'},
-    {sub: uid, user_id: uid, iat: 0, exp: 9e9, aud: project, iss: 'x'},
+    {
+      email: uid + '@example.com',
+      email_verified: uid !== 'unverified',
+      sub: uid,
+      user_id: uid,
+      iat: 0,
+      exp: 9e9,
+      aud: project,
+      iss: 'x',
+    },
   ]
     .map((part) => Buffer.from(JSON.stringify(part)).toString('base64url'))
     .join('.') + '.';
@@ -56,4 +65,45 @@ assert.equal(await write('alice', 'users/alice/docs/x', {updatedAt: 1, j: '{}', 
 assert.equal(await write('alice', 'users/alice/docs/y', {updatedAt: '1', j: '{}'}), 403, 'updatedAt is a number');
 assert.equal(await write('alice', 'users/alice/docs/z', {updatedAt: 1, j: 'x'.repeat(900001)}), 403, 'j has a limit');
 assert.equal(await write('alice', 'elsewhere/doc', {updatedAt: 1, j: '{}'}), 403, 'nothing else is writable');
+
+// a shared space: its members, listed by hand ('owner' skips the rules, as the Firebase console does)
+const listed = (collections) => ({arrayValue: {values: collections.map((name) => ({stringValue: name}))}});
+await fetch(`${documents}/shared/club`, {
+  method: 'PATCH',
+  headers: {'content-type': 'application/json', authorization: 'Bearer owner'},
+  body: JSON.stringify({
+    fields: {
+      members: {
+        mapValue: {
+          fields: {
+            'alice@example.com': listed(['*']),
+            'helper@example.com': listed(['made']),
+            'unverified@example.com': listed(['*']),
+          },
+        },
+      },
+    },
+  }),
+});
+const record = {updatedAt: 10, j: '{}'};
+assert.equal(await write('alice', 'shared/club/entries/a', record), 200, 'a full member writes any collection');
+assert.equal(await write('helper', 'shared/club/made/a', record), 200, 'a helper writes the collection it is given');
+assert.equal(await write('helper', 'shared/club/entries/b', record), 403, 'and no other');
+assert.equal(
+  await write('helper', 'shared/club/entries/a', {updatedAt: 99, j: '{}'}),
+  403,
+  'nor changes what is there',
+);
+assert.equal(await read('helper', 'shared/club/entries/a'), 200, 'but reads everything');
+assert.equal(await read('bob', 'shared/club/entries/a'), 403, 'someone not on the list reads nothing');
+assert.equal(await write('bob', 'shared/club/entries/c', record), 403, 'and writes nothing');
+assert.equal(await read(null, 'shared/club/entries/a'), 403, 'nor does anyone signed out');
+assert.equal(await read('unverified', 'shared/club/entries/a'), 403, 'an unverified address opens nothing');
+assert.equal(
+  await write('alice', 'shared/club/entries/a', {updatedAt: 5, j: '{}'}),
+  403,
+  'never older than the stored',
+);
+assert.equal(await write('alice', 'shared/club', {updatedAt: 1, j: '{}'}), 403, 'no member changes the list itself');
+assert.equal(await read('alice', 'shared/nowhere/entries/a'), 403, 'a space with no list opens for nobody');
 console.log('Passed firestore.rules');

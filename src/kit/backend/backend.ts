@@ -15,6 +15,14 @@ export interface DocumentsSnapshot {
   metadata: {fromCache: boolean};
   docs: SyncedDocument[];
 }
+/** one question to Gemini about one public YouTube video, answered as JSON */
+export interface GeminiRequest {
+  model: string;
+  prompt: string;
+  videoUrl: string;
+  /** the JSON Schema the reply must follow */
+  replySchema: Record<string, unknown>;
+}
 export interface SyncBackend {
   readonly currentUser: AuthUser | null;
   onAuthStateChanged(callback: (user: AuthUser | null) => void): () => void;
@@ -34,6 +42,8 @@ export interface SyncBackend {
   ): () => void;
   /** rejects when the rules refuse it (a write made offline resolves only once it reaches the server) */
   setDocument(path: string, value: Record<string, unknown>): Promise<void>;
+  /** resolves to the reply's text; rejects with {code, status}: status is the HTTP answer, 0 when none came */
+  askGemini(request: GeminiRequest): Promise<string>;
 }
 declare global {
   interface Window {

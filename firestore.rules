@@ -1,6 +1,6 @@
 rules_version = '2';
 // Each account reads and writes only its own documents: users/<uid>/docs/<key> = {updatedAt, j} (src/kit/backend/
-// cloud.svelte.ts). A write must be newer than the stored copy (last writer wins, by the time it was made), so a
+// cloud.svelte.ts), and the shared spaces that list it as a member. A write must be newer than the stored copy (last writer wins, by the time it was made), so a
 // device that was offline can't overwrite a newer change with an older one. Everything else is refused.
 // Deploy: firebase deploy --only firestore:rules. Test: npm run test:rules (test/support/rules.js).
 service cloud.firestore {
@@ -16,6 +16,28 @@ service cloud.firestore {
         && request.resource.data.j.size() <= 900000
         && (resource == null || request.resource.data.updatedAt > resource.data.updatedAt);
       allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Records several accounts share (src/kit/syncedRecords.svelte.ts): shared/<space>/<collection>/<id> =
+    // {updatedAt, j}. The space's own document, shared/<space>, lists who may enter: members = {<email>: [collections
+    // that account may write, or '*' for all]}; every member reads everything. It is written by hand in the Firebase
+    // console, never by an app. Nothing here can be deleted: an app marks a record as deleted instead.
+    match /shared/{space}/{collection}/{id} {
+      function mayWriteTo() {
+        return get(/databases/$(database)/documents/shared/$(space)).data.members.get(request.auth.token.email, []);
+      }
+      function signedIn() {
+        return request.auth != null && request.auth.token.email_verified == true;
+      }
+      allow read: if signedIn() && mayWriteTo().size() > 0;
+      allow create, update: if signedIn()
+        && (collection in mayWriteTo() || '*' in mayWriteTo())
+        && id.size() <= 128
+        && request.resource.data.keys().hasOnly(['updatedAt', 'j'])
+        && request.resource.data.updatedAt is number
+        && request.resource.data.j is string
+        && request.resource.data.j.size() <= 900000
+        && (resource == null || request.resource.data.updatedAt > resource.data.updatedAt);
     }
   }
 }

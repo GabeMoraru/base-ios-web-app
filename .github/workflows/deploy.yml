@@ -1,5 +1,8 @@
-# Publishes the site to GitHub Pages on every push to main, and after each auto-merge (auto-merge.yml calls it).
-# Needs Settings > Pages > Source set to "GitHub Actions".
+# Publishes the site on every push to main, and after each auto-merge (auto-merge.yml calls it):
+# - to Firebase Hosting when the repository variable FIREBASE_PROJECT names a project (an app with sign-in and no domain
+#   of its own, or a private repository: BACKEND.md); the secret FIREBASE_SERVICE_ACCOUNT holds the key that may publish;
+# - else to GitHub Pages, which needs Settings > Pages > Source set to "GitHub Actions". A private repository without
+#   FIREBASE_PROJECT publishes nowhere (Pages needs a paid plan there).
 name: Deploy
 on:
   push:
@@ -48,6 +51,13 @@ jobs:
           else
             echo "No CI build of main's tree; building main"
           fi
+      # main, not the triggering commit: after an auto-merge that is the commit before the merge
+      - if: '!steps.ci.outputs.artifact || vars.FIREBASE_PROJECT'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - if: '!steps.ci.outputs.artifact || vars.FIREBASE_PROJECT'
+        uses: ./.github/actions/node
       - if: steps.ci.outputs.artifact
         uses: actions/download-artifact@v4
         with:
@@ -55,19 +65,24 @@ jobs:
           path: dist
           run-id: ${{ inputs.ci_run_id }}
           github-token: ${{ github.token }}
-      # main, not the triggering commit: after an auto-merge that is the commit before the merge
-      - if: '!steps.ci.outputs.artifact'
-        uses: actions/checkout@v4
-        with:
-          ref: main
-      - if: '!steps.ci.outputs.artifact'
-        uses: ./.github/actions/node
       - if: '!steps.ci.outputs.artifact'
         run: npm run build
-      - uses: actions/upload-pages-artifact@v4
+      - if: vars.FIREBASE_PROJECT
+        env:
+          FIREBASE_PROJECT: ${{ vars.FIREBASE_PROJECT }}
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/service-account.json"
+          printf '%s' "$SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          npx --yes firebase-tools@16.0.1 deploy --only hosting --project "$FIREBASE_PROJECT" --non-interactive
+      - if: '!vars.FIREBASE_PROJECT && github.event.repository.private'
+        run: echo "::notice::Not published. Set FIREBASE_PROJECT and FIREBASE_SERVICE_ACCOUNT (BACKEND.md)."
+      - if: '!vars.FIREBASE_PROJECT && !github.event.repository.private'
+        uses: actions/upload-pages-artifact@v4
         with:
           path: dist
-      - id: deployment
+      - if: '!vars.FIREBASE_PROJECT && !github.event.repository.private'
+        id: deployment
         uses: actions/deploy-pages@v4
   # PR runs can read only main's caches (and their own): keep node_modules and Playwright's Chromium cached on main.
   # Off the deploy's path; a no-op while both caches are current.

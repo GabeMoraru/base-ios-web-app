@@ -108,11 +108,19 @@ export function appShellPlugin(appConfig) {
     },
     generateBundle(_options, bundle) {
       this.emitFile({type: 'asset', fileName: 'manifest.webmanifest', source: generatedFiles['manifest.webmanifest']});
-      // with the backend off (no Firebase config) its chunk is never loaded: no need to download it for offline use
+      // with the backend off (no Firebase config) its chunk and the ones only it loads are never needed: not precached
       const backendOff = !appConfig.firebase.apiKey;
-      const precacheFiles = Object.keys(bundle).filter(
-        (fileName) => fileName.startsWith('assets/') && !(backendOff && /^assets\/firebase-/.test(fileName)),
-      );
+      const reached = new Set();
+      const reach = (fileName) => {
+        const file = bundle[fileName];
+        if (!file || reached.has(fileName) || (backendOff && /^assets\/firebase-/.test(fileName))) return;
+        reached.add(fileName);
+        if (file.type === 'chunk') [...file.imports, ...file.dynamicImports].forEach(reach);
+      };
+      for (const [fileName, file] of Object.entries(bundle)) if (file.type === 'asset' || file.isEntry) reach(fileName);
+      const builtFiles = [...reached].filter((fileName) => fileName.startsWith('assets/'));
+      // the icon the Home Screen guide draws, offline too
+      const precacheFiles = [...builtFiles, 'icons/icon-180.png'];
       this.emitFile({type: 'asset', fileName: 'sw-config.js', source: workerConfig(precacheFiles)});
     },
   };

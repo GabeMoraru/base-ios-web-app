@@ -9,7 +9,7 @@
     title = '',
     titleShown = true,
     onback,
-    backLabel = 'Back',
+    backLabel,
     actions,
   }: {
     title?: string;
@@ -25,8 +25,13 @@
   <div class="row">
     <div class="leading">
       {#if onback}
-        <button class="barButton back" id="back" aria-label={backLabel} onclick={onback}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        <button
+          class={['barButton', 'back', backLabel && 'named']}
+          id="back"
+          aria-label={backLabel ? undefined : 'Back'}
+          onclick={onback}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>{backLabel}
         </button>
       {/if}
     </div>
@@ -38,11 +43,13 @@
 
 <style>
   .topBar {
+    --color-focus: var(--color-on-background, var(--color-accent));
     position: absolute;
     inset: 0 0 auto;
     z-index: 10;
     padding-top: var(--top-clear);
     pointer-events: none;
+    color: var(--color-on-background, var(--color-text));
   }
   /* the frost: fades in with --scrolled (set on the screen), and fades out toward its foot so there is no hard edge */
   .frost {
@@ -92,6 +99,23 @@
   .title.shown {
     opacity: 1;
     transform: none;
+  }
+  .named {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    width: auto;
+    padding: 0 var(--space-3) 0 var(--space-1);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    color: inherit;
+    font: var(--font-callout);
+  }
+  .named:active {
+    background: color-mix(in srgb, currentColor 18%, transparent);
   }
   .back svg {
     width: 22px;

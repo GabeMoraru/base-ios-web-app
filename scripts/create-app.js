@@ -242,6 +242,15 @@ export function showScene(name) {
 
 /** every scene the crawlers and the fit test visit */
 export const SCENES = ['home', 'playground', 'settings'];
+/** a scene one screen deep: going back from it lands on the home screen (mobile.js, motion.js) */
+export const PUSHED_SCENE = 'playground';
+/** taps from the home screen to a pushed one, as a visitor would (the published build has no T: build.js); returns its
+    selector */
+export async function openPushedScreen(page) {
+  await page.click('#openPlayground');
+  await page.waitForSelector('[data-screen=playground] canvas[data-ready]', {timeout: 15000});
+  return '[data-screen=playground]';
+}
 `;
 
 const MODEL_TEST = `// Run in Node: the model is pure (eslint.config.js keeps it so), so its rules are tested without a browser.

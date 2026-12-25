@@ -11,8 +11,10 @@ import {existsSync, readFileSync} from 'node:fs';
 const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {encoding: 'utf8'})
   .split('\n')
   .filter((path) => path && existsSync(path));
-const docs = tracked.filter((path) => /^[^/]+\.md$/.test(path));
-assert.ok(docs.includes('CLAUDE.md') && docs.includes('CLAUDE-KIT.md'), `expected the agent docs, found ${docs}`);
+const rootDocs = tracked.filter((path) => /^[^/]+\.md$/.test(path));
+assert.ok(rootDocs.includes('CLAUDE.md') && rootDocs.includes('CLAUDE-KIT.md'), `expected agent docs in ${rootDocs}`);
+// an app made from the base (.base-version) may have removed the example scenes CLAUDE-KIT.md names: the base checks it
+const docs = rootDocs.filter((path) => path !== 'CLAUDE-KIT.md' || !existsSync('.base-version'));
 const code = tracked.filter((path) =>
   /^(src|test|public|scripts|brand|\.github|\.claude)\/.*\.(ts|js|mjs|svelte|css|json|yml|html|svg)$|^[^/]+\.(js|ts|json|html|rules)$/.test(
     path,

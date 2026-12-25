@@ -103,8 +103,10 @@ export function pageTools() {
     }),
   );
 
+  /** drawn, on screen or scrolled out of it */
+  const rendered = (el) => el.isConnected && !!el.checkVisibility?.({visibilityProperty: true, opacityProperty: true});
   const visible = (el) => {
-    if (!el.isConnected || !el.checkVisibility?.({visibilityProperty: true, opacityProperty: true})) return false;
+    if (!rendered(el)) return false;
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
   };
@@ -132,6 +134,14 @@ export function pageTools() {
       look: [ownText(el), cs.transform, cs.opacity, cs.color, cs.backgroundColor, cs.fill].join('|'),
     };
   };
+  /** how far something that only moved went, as [x, y] */
+  const moveBetween = (from, to) => {
+    const [x, y] = from.split(',').map(Number),
+      [toX, toY] = to.split(',').map(Number);
+    return [toX - x, toY - y];
+  };
+  /** the same move, give or take the rounding of each box */
+  const sameMove = (a, b) => !!a && !!b && Math.abs(a[0] - b[0]) <= 1 && Math.abs(a[1] - b[1]) <= 1;
   // a canvas draws every frame without changing the DOM: never a "change" to cover
   const isCanvas = (el) => el.tagName === 'CANVAS';
   const quietFor = (ms) =>
@@ -175,7 +185,8 @@ export function pageTools() {
         looping = new Set();
       for (const el of document.body.querySelectorAll('*')) {
         if (endless(el)) looping.add(el);
-        else if (visible(el) && !isCanvas(el)) before.set(el, signature(el));
+        // off screen too: what a fold brings into view moved, it didn't appear
+        else if (rendered(el) && !isCanvas(el)) before.set(el, signature(el));
       }
       const inLoop = (el) => {
         for (let n = el; n; n = n.parentElement) if (looping.has(n) || endless(n)) return true;
@@ -214,10 +225,13 @@ export function pageTools() {
               (onlyMoved && el.parentElement && el.parentElement.contains(a)),
           );
         const detail = was && !onlyMoved ? ` (${was.look} → ${now.look})`.slice(0, 160) : '';
-        changed.push({el, covered, why: (was ? (onlyMoved ? 'moved' : 'changed') : 'appeared') + detail});
+        const movedBy = onlyMoved ? moveBetween(was.box, now.box) : null;
+        changed.push({el, movedBy, covered, why: (was ? (onlyMoved ? 'moved' : 'changed') : 'appeared') + detail});
       }
       const uncovered = changed
         .filter((c) => !c.covered)
+        // carried along by a container whose own move is covered, by as much
+        .filter((c) => !changed.some((o) => o.covered && sameMove(o.movedBy, c.movedBy) && o.el.contains(c.el)))
         .filter((c, _, all) => !all.some((o) => o !== c && !o.covered && o.el.contains(c.el)))
         .map(
           ({el, why}) =>

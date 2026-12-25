@@ -57,6 +57,7 @@ jobs:
     needs: merge
     if: needs.merge.outputs.merged == 'true'
     uses: ./.github/workflows/deploy.yml
+    secrets: inherit
     with:
       ci_run_id: ${{ github.event.workflow_run.id }}
       merge_sha: ${{ needs.merge.outputs.merge_sha }}
