@@ -190,6 +190,20 @@ export function askGemini(request: GeminiRequest): Promise<string> {
   return backend.askGemini(request);
 }
 
+const signedOut = () => Promise.reject(Object.assign(new Error('Not signed in'), {code: 'unauthenticated'}));
+
+/** Keeps a value that is written once, never changed, and too big for syncedRecords() (a photo), as the document `path`
+    of a shared space. Offline, Firestore holds it and sends it later: resolves only once the server has it. */
+export const keepInAccount = (path: string, value: unknown): Promise<void> =>
+  backend && account.signedIn
+    ? backend.setDocument(path, {updatedAt: Date.now(), j: JSON.stringify(value)})
+    : signedOut();
+/** what keepInAccount() kept, null when there is none (yet); rejects offline when this device never had it */
+export async function readFromAccount(path: string): Promise<unknown> {
+  const data = (await (backend && account.signedIn ? backend.getDocument(path) : signedOut())) as {j?: unknown} | null;
+  return typeof data?.j === 'string' ? JSON.parse(data.j) : null;
+}
+
 function disconnect() {
   stopSync();
   account.signedIn = false;
