@@ -15,11 +15,16 @@ if (!SCENES.includes('playground')) {
 // never just `canvas`: the starter's Home has one too, still there until the screen changes
 const PLAYGROUND_CANVAS = '[data-screen=playground] canvas[data-ready]';
 const framesOf = (page) => page.evaluate(() => document.querySelector('canvas')?.framesDrawn ?? 0);
-/** waits until more than `count` frames are drawn (a software-rendered scene can be slow on a busy machine) */
-const framesPass = (page, count, what) =>
-  page
-    .waitForFunction((n) => (document.querySelector('canvas')?.framesDrawn ?? 0) > n, count, {timeout: 5000})
+let slowestWait = 0;
+/** waits until more than `count` frames are drawn (a software-rendered scene can be slow on a busy machine: CI's took
+    past 5 s) */
+const framesPass = async (page, count, what) => {
+  const start = Date.now();
+  await page
+    .waitForFunction((n) => (document.querySelector('canvas')?.framesDrawn ?? 0) > n, count, {timeout: 30_000})
     .catch(() => assert.fail(what));
+  slowestWait = Math.max(slowestWait, Date.now() - start);
+};
 const browser = await launch();
 try {
   const page = await newPhonePage(browser);
@@ -53,7 +58,7 @@ try {
   assert.equal(await framesOf(page), coveredFrames, 'no frames under a sheet');
   await page.evaluate(() => T.closeTopSheet());
   await framesPass(page, coveredFrames, 'frames come back when the sheet closes');
-  console.log('Passed stage: animates, sleeps while hidden or under a sheet');
+  console.log(`Passed stage: animates, sleeps while hidden or under a sheet (frames took up to ${slowestWait} ms)`);
 
   // in and out of the playground: each scene is disposed with its screen, its context freed. Counted from here on:
   // every WebGL context the page holds or makes, and how many were freed (lost). Patched only now: patched from the

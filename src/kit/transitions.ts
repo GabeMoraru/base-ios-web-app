@@ -58,21 +58,32 @@ export const reveal = (list: HTMLElement) => {
   );
 };
 
-/** Attachment for a bottom-anchored panel: when its content makes it taller or shorter, it slides to its new top. */
+/** Attachment for a bottom-anchored panel: when its content or the keyboard makes it taller or shorter, it slides to its
+    new top. */
 export const slideOnResize = (panel: HTMLElement) => {
-  let lastHeight = panel.offsetHeight;
-  const observer = new ResizeObserver(() => {
-    const height = panel.offsetHeight,
-      grownBy = height - lastHeight;
-    lastHeight = height;
-    if (Math.abs(grownBy) < 2 || panel.dataset.dragging) return;
-    animate(panel, [{transform: `translateY(${grownBy}px)`}, {transform: 'none'}], {
+  // the top, not the height: the keyboard moves the panel's foot too (kit/keyboard.ts)
+  let lastTop = panel.offsetTop;
+  const resized = new ResizeObserver(() => {
+    const top = panel.offsetTop,
+      movedBy = lastTop - top;
+    lastTop = top;
+    if (Math.abs(movedBy) < 2 || panel.dataset.dragging) return;
+    animate(panel, [{transform: `translateY(${movedBy}px)`}, {transform: 'none'}], {
       duration: DURATION.base,
       easing: EASE.out,
     });
   });
-  observer.observe(panel);
-  return () => observer.disconnect();
+  resized.observe(panel);
+  // lifted by the keyboard without a new height: nothing to slide, but the next slide starts from here. Two frames on,
+  // so a height that changes with it has slid first.
+  const lifted = new MutationObserver(() =>
+    requestAnimationFrame(() => requestAnimationFrame(() => (lastTop = panel.offsetTop))),
+  );
+  lifted.observe(document.documentElement, {attributeFilter: ['style']});
+  return () => {
+    resized.disconnect();
+    lifted.disconnect();
+  };
 };
 
 /** Press feedback for every button: a quick squeeze and settle, also for taps too quick to paint :active and for

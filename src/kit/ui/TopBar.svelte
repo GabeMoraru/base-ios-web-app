@@ -56,6 +56,8 @@
     position: absolute;
     inset: 0 0 -18px;
     opacity: var(--scrolled, 0);
+    /* a jump down the page fades it in too */
+    transition: opacity var(--duration-fast) var(--ease-out);
     background: linear-gradient(
       color-mix(in srgb, var(--color-background) 88%, transparent),
       color-mix(in srgb, var(--color-background) 55%, transparent) 70%,
@@ -64,6 +66,16 @@
     -webkit-backdrop-filter: blur(14px) saturate(1.3);
     backdrop-filter: blur(14px) saturate(1.3);
     mask-image: linear-gradient(black 60%, transparent);
+  }
+  /* a light page (Screen.svelte): white text can't be read over a frost of it, so the bar is solid */
+  @container style(--color-page) {
+    .frost {
+      bottom: 0;
+      background: var(--color-background);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      mask-image: none;
+    }
   }
   .row {
     position: relative;
