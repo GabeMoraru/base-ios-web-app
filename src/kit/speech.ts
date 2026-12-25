@@ -9,6 +9,7 @@ interface Recognizer {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  onstart: (() => void) | null;
   onresult: ((event: {results: ArrayLike<ArrayLike<{transcript: string}>>}) => void) | null;
   onerror: ((event: {error: string}) => void) | null;
   onend: (() => void) | null;
@@ -22,6 +23,8 @@ const recognizerClass = () =>
 
 /** hearing nothing for this long ends it: nobody should talk to a button that is not listening */
 const QUIET_AFTER_MS = 12_000;
+/** not started for this long: it never will. Long, because iOS may be asking him to allow the microphone. */
+const NOT_STARTED_AFTER_MS = 30_000;
 const REFUSED_KEY = storageKey('speechRefused', 1);
 export const canListen = () => !!recognizerClass() && loadSaved<string>(REFUSED_KEY) !== navigator.userAgent;
 
@@ -35,8 +38,12 @@ export interface Listening {
   cancel(): void;
 }
 /** Listens until stopped (start it from a tap: iOS refuses otherwise). onWords: everything heard so far, corrected as he
-    goes. onEnd: once, unless cancelled. */
-export function listen(onWords: (words: string) => void, onEnd: (how: ListeningEnd) => void): Listening {
+    goes. onEnd: once, unless cancelled. onStart: the microphone is on; until then don't say it is listening. */
+export function listen(
+  onWords: (words: string) => void,
+  onEnd: (how: ListeningEnd) => void,
+  onStart: () => void,
+): Listening {
   const Recognizer = recognizerClass();
   if (!Recognizer) throw new Error('No speech recognition in this browser');
   const recognizer = new Recognizer();
@@ -50,11 +57,18 @@ export function listen(onWords: (words: string) => void, onEnd: (how: ListeningE
     if (how === 'unsupported') save(REFUSED_KEY, navigator.userAgent);
     onEnd(how);
   };
-  const stopWaiting = afterPaced(QUIET_AFTER_MS, () => {
+  const giveUpIfQuiet = () => {
     if (heard) return;
     end('quiet');
     recognizer.abort();
-  });
+  };
+  let stopWaiting = afterPaced(NOT_STARTED_AFTER_MS, giveUpIfQuiet);
+  recognizer.onstart = () => {
+    if (ended) return;
+    stopWaiting();
+    stopWaiting = afterPaced(QUIET_AFTER_MS, giveUpIfQuiet);
+    onStart();
+  };
   recognizer.lang = navigator.language;
   recognizer.continuous = true;
   recognizer.interimResults = true;
